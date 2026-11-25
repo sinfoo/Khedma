@@ -2,7 +2,7 @@
 import { ImageResponse } from "next/og";
 import { BRAND, markDataUri } from "@/components/landing/mark";
 
-export const alt = "Khedma — Ta première khedma commence ici. Stages, PFE et premier emploi, avec une IA locale.";
+export const alt = "Khedma — Votre première khedma commence ici. Stages, PFE et premier emploi, avec une IA locale.";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -26,15 +26,15 @@ export default function OpengraphImage() {
             <span style={{ fontSize: 44, fontWeight: 700, letterSpacing: -1 }}>Khedma</span>
           </div>
           <div style={{ display: "flex", flexDirection: "column" }}>
-            <div style={{ fontSize: 76, fontWeight: 700, lineHeight: 1.05, letterSpacing: -2.5, display: "flex", flexDirection: "column" }}>
+            <div style={{ fontSize: 66, fontWeight: 700, lineHeight: 1.05, letterSpacing: -2.5, display: "flex", flexDirection: "column" }}>
               <div style={{ display: "flex", gap: 22 }}>
-                <span>Ta première</span>
+                <span>Votre première</span>
                 <span style={{ color: "#8fc0ff", borderBottom: `8px solid ${BRAND.saffron}` }}>khedma</span>
               </div>
               <span>commence ici.</span>
             </div>
             <div style={{ fontSize: 28, color: "#c8cfda", marginTop: 28, lineHeight: 1.35 }}>
-              Stages, PFE et premier emploi — notés face à ton CV par une IA locale. 100 % sur ton laptop.
+              Stages, PFE et premier emploi — notés face à votre CV par une IA locale. 100 % sur votre laptop.
             </div>
           </div>
           <div style={{ display: "flex", gap: 14, fontSize: 22, color: "#9aa5b6" }}>

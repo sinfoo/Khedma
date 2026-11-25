@@ -38,8 +38,8 @@ $("fill").addEventListener("click", async () => {
       [
         data.job ? `Candidature : ${data.job.title}, ${data.job.company}` : "Aucune candidature Khedma pour cette page : profil seulement.",
         `${filled} champ(s) rempli(s), encadrés en bleu.`,
-        missed.length ? `À remplir toi-même : ${missed.join(" · ")}` : "",
-        "Vérifie tout, puis envoie toi-même.",
+        missed.length ? `À remplir vous-même : ${missed.join(" · ")}` : "",
+        "Vérifiez tout, puis envoyez vous-même.",
       ]
         .filter(Boolean)
         .join("\n"),

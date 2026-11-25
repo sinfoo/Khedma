@@ -60,7 +60,7 @@ const CLIPPER = String.raw`
     } catch (e) {}
   });
 
-  if (!jobs.length) { alert("Khedma : aucune offre détectée sur cette page. Ouvre une page de résultats ou une annonce, puis réessaie."); return; }
+  if (!jobs.length) { alert("Khedma : aucune offre détectée sur cette page. Ouvrez une page de résultats ou une annonce, puis réessayez."); return; }
   // Sites like LinkedIn forbid loading scripts from, or sending requests to, other origins (CSP), but not
   // opening a page: hand the offers to Khedma in a new tab, in the URL fragment (never sent over the network).
   var list = jobs.slice(0, 60);

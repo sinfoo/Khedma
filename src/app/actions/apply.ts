@@ -100,7 +100,7 @@ export async function generateFormAnswers(id: number, qids: string[], custom: st
       // Profile links answer link questions; the model would only guess them.
       const link = /linkedin/i.test(q.question) ? extra.links.linkedin : /github/i.test(q.question) ? extra.links.github : /portfolio|site web|website|personal site/i.test(q.question) ? extra.links.portfolio : null;
       if (link !== null) {
-        done.set(q.qid, { ...q, answer: link || (locale === "fr" ? "[ton lien]" : "[your link]"), engine: link ? "profile" : "heuristic", confirm: !link });
+        done.set(q.qid, { ...q, answer: link || (locale === "fr" ? "[votre lien]" : "[your link]"), engine: link ? "profile" : "heuristic", confirm: !link });
         continue;
       }
       const hit = findBankAnswer(q.question);

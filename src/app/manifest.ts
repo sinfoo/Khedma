@@ -4,7 +4,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Khedma — stages, PFE et premier emploi",
     short_name: "Khedma",
-    description: "Compagnon local de recherche de stage et d'emploi pour les élèves ingénieurs en Tunisie. IA locale, données sur ta machine.",
+    description: "Compagnon local de recherche de stage et d'emploi pour les élèves ingénieurs en Tunisie. IA locale, données sur votre machine.",
     lang: "fr",
     start_url: "/app",
     scope: "/",

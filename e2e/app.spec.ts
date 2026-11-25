@@ -63,8 +63,8 @@ test("a scanned PDF CV (no text layer) is read with OCR in the browser and becom
   await expect(page.locator("#cv-md")).toHaveValue(/amira\.bensalah@example\.tn/, { timeout: 150_000 });
   await expect(page.locator("#cv-md")).toHaveValue(/React, Node\.js, Python, SQL, Git/);
   // Then Khedma adapts: roles and ranking follow the CV, and a scan is asked for with the CV's keywords.
-  await expect(page.getByText(/offre\(s\) re-classée\(s\) selon ton CV/)).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByText("Scan non lancé. Lance-le depuis Sources quand tu veux.")).toBeVisible();
+  await expect(page.getByText(/offre\(s\) re-classée\(s\) selon votre CV/)).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText("Scan non lancé. Lancez-le depuis Sources quand vous voulez.")).toBeVisible();
   expect(JSON.parse(scans[0]).keywords).toEqual(expect.arrayContaining(["react"]));
 });
 
