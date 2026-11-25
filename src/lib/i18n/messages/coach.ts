@@ -309,7 +309,7 @@ export default defineMessages({
       heading: "Nouvel entretien blanc",
       suggested: "Session suggérée",
       mockFor: "Entretien blanc pour",
-      lead: "Questions tirées de l'annonce et de ton CV adapté. Réponds à voix haute ou par écrit ; Khedma chronomètre et note chaque réponse.",
+      lead: "Questions tirées de l'annonce et de votre CV adapté. Répondez à voix haute ou par écrit ; Khedma chronomètre et note chaque réponse.",
       startMin: "Démarrer · {n} min",
       another: "Une autre candidature ou un parcours générique",
       basedOn: "S'entraîner pour",
