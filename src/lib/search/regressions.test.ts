@@ -155,3 +155,16 @@ test("an offer with no employer name is not a duplicate of another one with the 
     assert.ok(placeholderCompany(company, source), company);
   for (const [company, source] of [["Vermeg", "tanitjobs"], ["Navico", "nav"], ["Sofrecom Tunisie", "keejob"], ["Reedsy", "reed"]]) assert.ok(!placeholderCompany(company, source), company);
 });
+
+test("another engineering discipline is not a software role", () => {
+  const pos = compilePositives(["Ingénieur Logiciel", "software engineer", "Machine Learning"]);
+  for (const t of ["Intern Electrical R&D Engineer", "Mechanical Engineer Intern", "Ingénieur électrique stagiaire", "Civil Engineer (Intern)"]) assert.equal(titleMatch(t, pos), null, t);
+  for (const t of ["Software Engineer Intern", "Electrical & Embedded Software Engineer", "Ingénieur Logiciel Stage"]) assert.ok(titleMatch(t, pos), t);
+  assert.ok(titleMatch("Electrical Engineer Intern", compilePositives(["Electrical Engineer"])));
+});
+
+test("languages and soft skills do not count as skill matches", () => {
+  const m = matchBreakdown({ title: "Solution Engineer", type: "stage", description: "English, Communication, Creativity, Python", tags: [] }, { target_roles: [] }, "English Communication", ["intern"]);
+  const l = m.lines.find((x) => x.kind === "skills");
+  assert.ok(l && l.kind === "skills" && l.found.length === 0 && l.missing.join() === "Python");
+});

@@ -70,7 +70,15 @@ export interface Positive {
 }
 
 const canon = (w: string) => ROLE_CLASS[w] ?? w;
-export const titleTokens = (s: string) => new Set(tokenize(s).map(canon));
+// Another engineering discipline: "Electrical R&D Engineer" is not a software hire, so its "engineer" is not "build".
+const OTHER_DISCIPLINE = new Set(tokenize("electrical electrique electricien mechanical mecanique civil chemical chimique biomedical aerospace structural hvac petroleum"));
+const SOFTWARE_WORD = /software|logiciel|developer|developpeu|programm|dev/;
+export const titleTokens = (s: string) => {
+  const raw = tokenize(s);
+  const t = new Set(raw.map(canon));
+  if (raw.some((w) => OTHER_DISCIPLINE.has(w)) && !SOFTWARE_WORD.test(fold(s))) t.delete("build");
+  return t;
+};
 
 export function compilePositives(entries: string[]): Positive[] {
   const out: Positive[] = [];

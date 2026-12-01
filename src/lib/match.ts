@@ -1,7 +1,8 @@
 // Deterministic CV match breakdown (after freehire's skill match, MIT): three explainable checks shown next to
 // the AI score. A check with nothing to compare is listed as skipped instead of scoring 0.
 import type { Job, Profile } from "./types";
-import { extractSkills } from "./ai/heuristic";
+import { extractSkills as extractAllSkills } from "./ai/heuristic";
+import { isRoleSkill } from "./search/cv-keywords";
 import { fold } from "./sources/classify";
 import { INTERN_TITLE, JUNIOR, SENIOR_NEGATIVES, YEARS_BODY, YEARS_TITLE, compileKeyword, compilePositives, titleMatch } from "./search/filter";
 import type { Level } from "./search/prefs";
@@ -19,6 +20,9 @@ export interface MatchBreakdown {
   /** Mean of the available checks, 0-100; null when none applies. */
   pct: number | null;
 }
+
+// Spoken languages, soft skills and everyday tools are in every CV and posting: they say nothing about the fit.
+const extractSkills = (t: string) => extractAllSkills(t).filter(isRoleSkill);
 
 const SENIOR = SENIOR_NEGATIVES.map(compileKeyword);
 const INTERN_TYPES: Job["type"][] = ["stage", "pfe", "alternance"];
