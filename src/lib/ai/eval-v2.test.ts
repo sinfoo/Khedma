@@ -135,3 +135,7 @@ test("a failed eligibility gate vetoes the verdict and quotes the posting", () =
   const flagOnly = applyGates({ verdict: "apply" as const, flags: [] }, [{ ...gates[0], level: "flag" as const }], false);
   assert.equal(flagOnly.verdict, "apply");
 });
+
+test("an offer typed in by hand is never labelled suspicious", () => {
+  assert.notEqual(computeLegitimacy({ ...job, url: "manual://x/y/1", posted_at: null, description: "short" }).tier, "suspicious");
+});

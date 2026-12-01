@@ -203,7 +203,8 @@ export function computeLegitimacy(job: Job, now = Date.now()): Legitimacy {
   const m = extractSalaryMentions(text).find((x) => x.max > x.min);
   if (m && m.max - m.min > 0.5 * m.min) add("wide_pay_range", -10);
   const score = Math.max(0, Math.min(100, 100 + signals.reduce((s, x) => s + x.delta, 0)));
-  const tier = score >= 90 ? "high" : score >= 60 ? "caution" : "suspicious";
+  // An offer the user typed in themselves has no apply link or board date by nature: caution at worst, never "suspicious".
+  const tier = score >= 90 ? "high" : score >= 60 || /^manual:\/\//.test(job.url) ? "caution" : "suspicious";
   return { tier, score, signals };
 }
 
