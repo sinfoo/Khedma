@@ -27,13 +27,15 @@ const VIEW_KEY = "khedma:offers-view";
 const viewListeners = new Set<() => void>();
 let memView: View | null = null;
 const readView = (): View | null => {
+  // The table is 880 px wide and scrolls sideways: on a phone only cards read well, whatever was stored.
+  if (window.matchMedia("(max-width: 639px)").matches) return "cards";
   try {
     const v = localStorage.getItem(VIEW_KEY);
     if (v === "cards" || v === "table") return v;
   } catch {
     /* storage blocked: fall through to the width default */
   }
-  return window.matchMedia("(max-width: 639px)").matches ? "cards" : null;
+  return null;
 };
 const writeView = (v: View) => {
   try {

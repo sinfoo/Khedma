@@ -154,7 +154,8 @@ export function heuristicEvaluate(job: Job, profile: Profile): Omit<Evaluation, 
       }))
     : 0.5;
   // No skill named (many postings are a title and a link): the title is the only evidence, so it cannot score high.
-  const ratio = jobSkills.length ? matched.length / jobSkills.length : roleScore * 0.7;
+  // Smoothed: one skill matched out of one is thin evidence, not a perfect fit (1/1 -> 0.75, 5/5 -> 0.92).
+  const ratio = jobSkills.length ? (matched.length + 0.5) / (jobSkills.length + 1) : roleScore * 0.7;
   const match = score(1 + 4 * Math.min(1, ratio * 1.25));
   // A title that matches none of the target roles, in synonym terms too, is another job: never "worth applying".
   const specificRoles = profile.target_roles.filter((r) => compilePositives([r]).some((p) => p.matcher || p.tokens.length));
