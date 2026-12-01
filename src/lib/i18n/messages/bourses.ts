@@ -277,6 +277,8 @@ export default defineMessages({
       docs: "{done} of {n} documents ready",
       gone: "No longer listed",
       goneHint: "This scholarship left the catalogue. Your notes are kept.",
+      csv: "Download CSV",
+      csvCols: ["Scholarship", "Provider", "Status", "Deadline", "Link", "Notes"],
     },
   },
   fr: {
@@ -554,6 +556,8 @@ export default defineMessages({
       docs: "{done} sur {n} documents prêts",
       gone: "N'est plus listée",
       goneHint: "Cette bourse a quitté le catalogue. Vos notes sont conservées.",
+      csv: "Télécharger en CSV",
+      csvCols: ["Bourse", "Organisme", "Statut", "Date limite", "Lien", "Notes"],
     },
   },
 });

@@ -231,7 +231,10 @@ function Mine({ t, locale, tracking, all, criteria, today, searchHref }: { t: Di
   });
   return (
     <>
-      <p className="mb-5 max-w-2xl text-sm text-muted">{m.mine.lead}</p>
+      <div className="mb-5 flex flex-wrap items-center gap-3">
+        <p className="max-w-2xl flex-1 basis-64 text-sm text-muted">{m.mine.lead}</p>
+        <a href="/api/bourses/export" className="btn">{m.mine.csv}</a>
+      </div>
       <div className="grid gap-6">
         {(["preparing", "saved", "applied", "accepted", "rejected"] satisfies (typeof TRACK_STATUSES)[number][]).map((status) => {
           const group = rows.filter((x) => x.tr.status === status).sort((a, b) => a.due.localeCompare(b.due) || a.tr.item.localeCompare(b.tr.item));
