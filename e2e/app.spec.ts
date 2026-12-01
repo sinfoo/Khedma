@@ -56,6 +56,7 @@ test("a scanned PDF CV (no text layer) is read with OCR in the browser and becom
     scans.push(r.request().postData() ?? "");
     return r.fulfill({ status: 204 });
   });
+  page.on("dialog", (d) => d.accept()); // replacing the seeded CV asks first
   await page.goto("/app/profile");
   await page.locator('input[type=file][accept*=".docx"]').first().setInputFiles("e2e/fixtures/scanned-cv.pdf");
   await page.getByRole("button", { name: "Le lire avec l'OCR" }).click();
