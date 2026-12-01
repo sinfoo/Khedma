@@ -1,0 +1,24 @@
+\documentclass[11pt,a4paper,oneside]{report}
+\input{meta}
+\input{preamble}
+\hypersetup{pdftitle={\RTitle},pdfauthor={\RAuthors}}
+\begin{document}
+\input{cover}
+\pagenumbering{roman}
+\input{sections/00-dedicace}
+\input{sections/00-remerciements}
+\input{sections/00-resume}
+\tableofcontents
+\clearpage\phantomsection\addcontentsline{toc}{chapter}{Liste des figures}\listoffigures
+\clearpage\phantomsection\addcontentsline{toc}{chapter}{Liste des tableaux}\listoftables
+\input{sections/00-acronymes}
+\clearpage
+\pagenumbering{arabic}
+\input{sections/01-introduction}
+\input{sections/10-chapitre1}
+\input{sections/20-chapitre2}
+\input{sections/30-chapitre3}
+\input{sections/90-conclusion}
+\clearpage\phantomsection\addcontentsline{toc}{chapter}{Bibliographie}
+\printbibliography[title={Bibliographie}]
+\end{document}

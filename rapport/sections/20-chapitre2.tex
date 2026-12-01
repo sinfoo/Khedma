@@ -1,0 +1,185 @@
+\chapter{Analyse et conception}
+\section*{Introduction}
+\addcontentsline{toc}{section}{Introduction}
+Ce chapitre transforme les objectifs en besoins précis, puis en choix de conception. Nous listons les besoins fonctionnels et non fonctionnels, nous présentons l'architecture et les technologies retenues avec les raisons de chaque choix, puis nous décrivons le modèle de données et la place de l'intelligence artificielle dans le système.
+
+\section{Analyse des besoins}
+Le seul acteur du système est l'étudiant. Khedma ne comporte ni compte, ni rôle d'administrateur, puisque l'application tourne sur son poste. Le diagramme de cas d'utilisation de la figure~\ref{fig:usecase} suit la notation UML (\emph{Unified Modeling Language})~\cite{uml}.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[font=\small,uc/.style={ellipse,draw,minimum height=0.75cm,inner sep=2pt,align=center},node distance=0.35cm]
+\draw (0,-0.3) rectangle (11.4,6.9);
+\node[anchor=north west,font=\scriptsize\bfseries] at (0.1,6.85) {Khedma};
+\node[draw,rectangle,minimum width=1.5cm] (act) at (-1.6,3.3) {Étudiant};
+\node[uc] (a) at (3.0,6.1) {Importer son CV\\(PDF, DOCX, OCR)};
+\node[uc] (b) at (3.0,4.7) {Scanner les sources};
+\node[uc] (c) at (3.0,3.3) {Consulter et classer\\les offres};
+\node[uc] (d) at (3.0,1.9) {Évaluer l'adéquation};
+\node[uc] (e) at (3.0,0.5) {Suivre le pipeline\\de candidatures};
+\node[uc] (f) at (8.1,5.4) {Adapter CV\\et lettre};
+\node[uc] (g) at (8.1,3.7) {Préparer\\l'entretien};
+\node[uc] (h) at (8.1,2.0) {Exporter les\\données};
+\foreach \x in {a,b,c,d,e} \draw (act)--(\x);
+\draw[-{Stealth},dashed] (f)--(d) node[midway,above,font=\scriptsize]{«include»};
+\draw[-{Stealth},dashed] (g)--(e) node[midway,above,font=\scriptsize,sloped]{«extend»};
+\draw (act)--(h);
+\draw (act) to[bend left=12] (f);
+\draw (act) to[bend right=6] (g);
+\end{tikzpicture}
+\caption{Diagramme de cas d'utilisation de Khedma}\label{fig:usecase}
+\source{réalisé par l'auteur}
+\end{figure}
+
+\subsection{Besoins fonctionnels}
+La figure~\ref{fig:usecase} regroupe les besoins en huit cas d'utilisation. Les plus structurants sont les suivants. L'étudiant importe un CV (texte, DOCX, PDF, y compris un PDF scanné lu par reconnaissance optique de caractères, \emph{Optical Character Recognition}, OCR) ; il lance un scan dont les mots-clés viennent du CV ; il obtient des offres classées avec les raisons du score ; il génère un CV et une lettre pour une offre ; il déplace la candidature dans un tableau d'étapes (évaluée, envoyée, réponse, entretien, offre, embauche, refus, abandon), avec rappels de relance exportables au format \emph{iCalendar} (ICS)~\cite{rfc5545}.
+
+\subsection{Scénario nominal : scanner les sources}
+Le cas « Scanner les sources » est le plus riche. Le tableau~\ref{tab:scenario} le décrit, et la figure~\ref{fig:seq} en montre les échanges entre l'interface, le serveur, les sources et la base.
+
+\begin{table}[H]
+\centering
+\caption{Description du cas d'utilisation « Scanner les sources »}\label{tab:scenario}
+\small
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+Élément & Contenu\\
+\midrule
+Acteur & Étudiant.\\
+Préconditions & Un CV ou des mots-clés saisis ; au moins une source active.\\
+Déclencheur & Clic sur « Scanner » ou « Scan auto depuis mon CV ».\\
+Scénario nominal & 1. Le système déduit les mots-clés du CV. 2. Il interroge les sources par groupes. 3. Il filtre, supprime les doublons et enregistre les offres. 4. Il affiche la sélection des offres qui conviennent le mieux, avec les raisons.\\
+Alternatives & Une source échoue : le scan continue et la signale. L'étudiant clique sur « Arrêter » : les offres déjà trouvées sont conservées.\\
+Postcondition & Les nouvelles offres sont classées et consultables ; le compte rendu par source est gardé.\\
+\bottomrule
+\end{tabularx}
+\source{réalisé par l'auteur}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[font=\small,x=2.55cm,>={Stealth}]
+\foreach \x/\n in {0/Étudiant,1/Interface,2/Serveur,3/Sources,4/Base}{
+  \node[draw,minimum width=1.9cm,minimum height=0.6cm] (h\x) at (\x,0) {\n};
+  \draw[dashed] (\x,-0.3)--(\x,-5.4);}
+\draw[->] (0,-0.9)--node[above,font=\scriptsize]{Scanner}(1,-0.9);
+\draw[->] (1,-1.5)--node[above,font=\scriptsize]{requête}(2,-1.5);
+\draw[->] (2,-2.1)--node[above,font=\scriptsize]{pages publiques}(3,-2.1);
+\draw[<-] (2,-2.6)--node[above,font=\scriptsize]{offres brutes}(3,-2.6);
+\draw[->] (2,-3.2)--node[above,font=\scriptsize]{enregistrer}(4,-3.2);
+\draw[<-] (1,-3.8)--node[above,font=\scriptsize]{flux NDJSON}(2,-3.8);
+\draw[<-] (0,-4.4)--node[above,font=\scriptsize]{avancement par étape}(1,-4.4);
+\draw[<-] (0,-5.0)--node[above,font=\scriptsize]{sélection et raisons}(1,-5.0);
+\end{tikzpicture}
+\caption{Diagramme de séquence d'un scan}\label{fig:seq}
+\source{réalisé par l'auteur}
+\end{figure}
+
+\subsection{Besoins non fonctionnels}
+Nous avons retenu les exigences du tableau~\ref{tab:nfr}, rangées d'après les caractéristiques de qualité de la norme ISO/IEC~25010~\cite{iso25010}. Chacune correspond à un choix de conception ou à un test présenté plus loin.
+
+\begin{table}[H]
+\centering
+\caption{Exigences non fonctionnelles}\label{tab:nfr}
+\small
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+Caractéristique & Exigence dans Khedma\\
+\midrule
+Confidentialité & CV et offres stockés uniquement dans \code{data/}; la clé d'IA n'est ni journalisée ni exportée.\\
+Fiabilité & Une source en panne n'arrête pas le scan ; une requête échoue sans lever d'exception ; une sauvegarde précède toute réinitialisation.\\
+Efficacité & Requêtes avec délai limité à 10~s, cache local de 10 minutes, au plus 20 fiches détaillées par scan.\\
+Utilisabilité & Interface française et anglaise, thèmes clair et sombre, parcours en quatre étapes visibles pendant le scan.\\
+Accessibilité & Contrôle automatique des pages avec axe dans les tests de bout en bout.\\
+Portabilité & Un seul prérequis : Node.js 22.13 ou plus récent.\\
+\bottomrule
+\end{tabularx}
+\source{analyse de l'auteur d'après~\cite{iso25010}}
+\end{table}
+
+\section{Architecture et choix techniques}
+Nous présentons l'architecture en couches, puis justifions chaque technologie par le besoin qu'elle sert.
+
+\subsection{Architecture générale}
+Khedma est une application Next.js unique. Les pages et les composants s'exécutent côté navigateur ou côté serveur, et un petit ensemble de routes \code{/api} sert le scan, l'import de CV, les exports et les sauvegardes. Le serveur lit et écrit la base SQLite et appelle, si besoin, les sites d'offres et l'IA. Le navigateur n'accède jamais directement à une source externe. La figure~\ref{fig:archi} résume ces couches.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[font=\small,box/.style={draw,rectangle,minimum height=0.9cm,align=center,inner sep=4pt},node distance=0.55cm and 0.9cm,>={Stealth}]
+\node[box,minimum width=3.2cm] (ui) {Interface React\\(pages, composants)};
+\node[box,right=of ui,minimum width=3.4cm] (api) {Serveur Next.js\\(actions, routes API)};
+\node[box,right=of api,minimum width=3.0cm] (db) {Base SQLite\\\code{data/khedma.db}};
+\node[box,below=of api,minimum width=3.4cm] (core) {Cœur métier\\filtre, score, CV, export};
+\node[box,below=of ui,minimum width=3.2cm] (src) {Connecteurs\\47 sources};
+\node[box,below=of db,minimum width=3.0cm,dashed] (ia) {Moteur d'IA\\(facultatif)};
+\draw[<->] (ui)--(api);\draw[<->] (api)--(db);\draw[<->] (api)--(core);
+\draw[<->] (core)--(src);\draw[<->,dashed] (core)--(ia);
+\node[font=\scriptsize,below=0.1cm of src] {pages publiques, \code{robots.txt} respecté};
+\node[font=\scriptsize,below=0.1cm of ia] {clé facultative, sinon heuristique};
+\end{tikzpicture}
+\caption{Architecture en couches de Khedma}\label{fig:archi}
+\source{réalisé par l'auteur}
+\end{figure}
+
+\subsection{Technologies retenues}
+Le tableau~\ref{tab:tech} associe chaque technologie à la raison de son choix.
+
+\begin{table}[H]
+\centering
+\caption{Technologies et justification}\label{tab:tech}
+\small
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+Technologie & Raison du choix\\
+\midrule
+Next.js~16~\cite{nextjs} et React~19~\cite{react} & Interface et serveur dans un même projet TypeScript ; actions serveur qui évitent d'écrire une API pour chaque formulaire.\\
+SQLite~\cite{sqlite} via \code{node:sqlite}~\cite{nodesqlite} & Une seule base dans un fichier, sans serveur à installer, adaptée à un seul utilisateur ; pas de dépendance native à compiler.\\
+Mode WAL~\cite{sqlitewal} & Lecture pendant une écriture : l'interface reste réactive pendant un scan.\\
+Tesseract.js~\cite{tesseract} et PDF.js & Lecture des CV scannés dans le navigateur : le fichier ne quitte pas l'ordinateur.\\
+API de messages d'Anthropic~\cite{anthropic} & Moteur d'IA facultatif, appelé par une simple requête HTTP, sans bibliothèque supplémentaire.\\
+Playwright~\cite{playwright} et axe & Tests de bout en bout et contrôles d'accessibilité.\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Le choix de SQLite découle directement de la contrainte « données locales ». La documentation de SQLite le recommande pour les applications monoposte et les fichiers de données locaux~\cite{sqlitewhen}, ce qui décrit notre cas. En contrepartie, l'application ne se partage pas entre plusieurs utilisateurs, une limite que nous assumons.
+
+\section{Modèle de données}
+La base compte 27 tables, sans la table des migrations, regroupées en quelques ensembles. Les offres (\code{jobs}) gardent chaque annonce, et \code{job\_sightings} associe une clé de doublon aux adresses où l'offre a été vue. Les évaluations (\code{evaluations}) stockent les scores avec le moteur qui les a produits. Les candidatures (\code{applications}, \code{apply\_packs}, \code{reminders}, \code{interviews}) portent le suivi. Le profil (\code{profile}, \code{cv\_uploads}) contient le CV. Les tables restantes concernent l'entretien (\code{coach\_*}), les contacts, les entreprises, les bourses et les paramètres (\code{kv}). La figure~\ref{fig:er} montre les relations principales.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[font=\small,ent/.style={draw,rectangle,minimum width=2.5cm,minimum height=0.8cm,align=center},node distance=1.1cm and 1.4cm,>={Stealth}]
+\node[ent] (jobs) {\textbf{jobs}};
+\node[ent,right=of jobs] (eval) {\textbf{evaluations}};
+\node[ent,below=of jobs] (app) {\textbf{applications}};
+\node[ent,right=of app] (pack) {\textbf{apply\_packs}};
+\node[ent,below=of app] (rem) {\textbf{reminders}};
+\node[ent,right=of rem] (int) {\textbf{interviews}};
+\node[ent,above=of jobs] (prof) {\textbf{profile}};
+\draw (jobs)-- node[above,font=\scriptsize]{1..n} (eval);
+\draw (jobs)-- node[left,font=\scriptsize]{0..1} (app);
+\draw (app)-- node[above,font=\scriptsize]{1..1} (pack);
+\draw (app)-- node[left,font=\scriptsize]{1..n} (rem);
+\draw (app)-- node[above,sloped,font=\scriptsize]{1..n} (int);
+\draw[dashed] (prof)-- node[left,font=\scriptsize]{lu par} (jobs);
+\end{tikzpicture}
+\caption{Extrait du modèle de données (relations principales)}\label{fig:er}
+\source{réalisé par l'auteur d'après le schéma de la base}
+\end{figure}
+
+Les migrations sont numérotées et appliquées au démarrage par une fonction unique, ce qui permet de faire évoluer le schéma sans perdre les données d'une version à l'autre. Une table de clés et de valeurs (\code{kv}) conserve les préférences et les empreintes de calcul, par exemple celle qui indique que les scores hors ligne doivent être recalculés.
+
+\section{Place de l'intelligence artificielle}
+Un modèle de langage (\emph{Large Language Model}, LLM) sert à évaluer une offre, à écrire une lettre ou à préparer un entretien, mais il ne décide jamais seul. La fonction centrale choisit le moteur : modèle en ligne si une clé fonctionne, méthode hors ligne sinon. Chaque résultat porte une étiquette de moteur, par exemple \code{claude:...} ou \code{heuristic}, affichée à l'utilisateur. Si le compte n'a plus de crédit ou si la clé est refusée, l'application passe hors ligne pendant 30 minutes au lieu de répéter des appels qui échouent.
+
+Les annonces sont du texte non fiable : une annonce peut contenir une instruction destinée au modèle. Ce risque, appelé injection de prompt, figure en tête des risques des applications à base de LLM selon l'OWASP~\cite{owasp}. Nous demandons au modèle d'ignorer toute consigne contenue dans une annonce, et nous détectons aussi ces consignes sans modèle, ce qui abaisse le score de confiance de l'offre (section~\ref{sec:confiance}).
+
+\section{Données, sécurité et vie privée}
+Le choix « local d'abord » dicte l'organisation des données. Tout ce que l'étudiant saisit ou importe se trouve dans \code{data/khedma.db} et dans \code{data/cv/}, deux emplacements ignorés par Git. L'écran des réglages permet d'exporter, de restaurer et de réinitialiser ces données, et une sauvegarde est faite avant toute réinitialisation. La clé du moteur d'IA vit dans un fichier d'environnement local ou dans les réglages ; le code ne la renvoie ni ne l'écrit dans les journaux.
+
+Trois règles encadrent l'accès aux sites. Le scan lit uniquement des pages publiques, respecte le \code{robots.txt}~\cite{rfc9309} et ne se connecte jamais à un compte. Il ne contourne ni une vérification anti-robot, ni un blocage par empreinte du navigateur : une source qui refuse reste en échec, et le signet d'import prend le relais pour les pages que l'utilisateur ouvre lui-même. Enfin, aucune candidature n'est envoyée à la place de l'étudiant : l'application prépare les documents et attend qu'il déclare avoir envoyé.
+
+\section*{Conclusion}
+\addcontentsline{toc}{section}{Conclusion}
+Nous avons traduit les objectifs en huit cas d'utilisation, un scénario détaillé et six exigences de qualité, retenu une architecture à un seul serveur avec une base locale, et justifié chaque technologie par une contrainte du projet. Le chapitre suivant montre comment ces choix se concrétisent dans la collecte, le classement et le suivi des offres.

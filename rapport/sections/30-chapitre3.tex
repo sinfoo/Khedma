@@ -1,0 +1,184 @@
+\chapter{Réalisation et validation}
+\section*{Introduction}
+\addcontentsline{toc}{section}{Introduction}
+Ce chapitre décrit comment Khedma fonctionne de bout en bout. Nous suivons le trajet d'une offre : sa collecte, son filtrage, son évaluation, puis la préparation et le suivi de la candidature. Nous terminons par la validation, les résultats mesurés et les limites que nous avons constatées.
+
+\section{Collecte des offres}
+Un scan regroupe les sources actives et traite six groupes au plus en parallèle. Un connecteur est un petit module qui sait interroger une source (page de résultats, flux RSS ou interface d'ATS) et renvoie des offres dans un format commun. Nous en avons écrit un par source ou par famille de sources, et un ensemble de tests les vérifie sur des réponses enregistrées.
+
+\subsection{Familles de sources}
+Le catalogue réunit 47 sources actives, réparties en familles. Le tableau~\ref{tab:sources} les décrit. Les clés d'interface de quelques agrégateurs sont facultatives : tant qu'elles manquent, le catalogue affiche les noms concernés au lieu d'échouer en silence.
+
+\begin{table}[H]
+\centering
+\caption{Familles de sources de Khedma, avec quelques exemples}\label{tab:sources}
+\small
+\begin{tabularx}{\linewidth}{@{}lXl@{}}
+\toprule
+Famille & Contenu & Exemples\\
+\midrule
+Sites tunisiens & Offres d'emploi et de stage locales & Keejob, Tanitjobs, Emploitunisie, Farojob\\
+Systèmes de recrutement & Pages carrières lues directement chez l'employeur & Greenhouse, Lever, Ashby, Workable, SmartRecruiters\\
+Sites nationaux & Offres d'un pays étranger & Job Bank (Canada), Bundesagentur (Allemagne), Job-Room (Suisse)\\
+Offres à distance & Postes ouverts à des candidats de tout pays & RemoteOK, Remotive, We Work Remotely\\
+Interfaces d'agrégateurs & Données structurées, sur clé gratuite & Adzuna, Jooble, Reed\\
+Import manuel & Sites protégés ou à connexion & Signet d'import, adresse collée\\
+\bottomrule
+\end{tabularx}
+\source{catalogue des sources de Khedma ; la liste complète est dans \code{src/lib/sources/}}
+\end{table}
+
+\subsection{Une collecte polie et robuste}
+Toutes les requêtes passent par une fonction unique. Elle limite chaque requête à 10~s, annonce un agent utilisateur propre à Khedma, retente une fois après une réponse « occupé » et ne lève jamais d'exception : une source en panne rend une liste vide et un message. Pendant un scan, les réponses sont gardées en mémoire pendant 10 minutes, puis revalidées avec les en-têtes \code{ETag} et \code{Last-Modified} du serveur, si bien qu'une page inchangée ne coûte rien à la source. Quand le \code{robots.txt} d'un site impose un délai, le scan attend ce délai entre deux fiches. Il ouvre au plus 20 fiches détaillées par scan.
+
+\subsection{Un scan en quatre étapes visibles}
+Le serveur renvoie l'avancement au fil de l'eau, une ligne JSON par événement (format NDJSON, \emph{Newline-Delimited JSON}~\cite{ndjson}), ce qui permet d'afficher chaque source dès qu'elle répond et de proposer un bouton d'arrêt. La page de scan (figure~\ref{fig:sources}) montre les mots-clés tirés du CV, les pays, le type de contrat et le radar des sources. L'interface regroupe ces événements en quatre étapes : préparer la recherche à partir du CV, chercher dans les sources, nettoyer les résultats, puis classer. La figure~\ref{fig:scan} montre l'enchaînement. Cette présentation en étapes complète le radar des sources, qui montrait l'activité de chaque source mais pas la logique d'ensemble d'un scan de une à deux minutes.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\linewidth]{figures/shot-sources.png}
+\caption{Page de scan : mots-clés tirés du CV, pays, contrat et radar des sources}\label{fig:sources}
+\source{capture d'écran de Khedma, réalisée par l'auteur}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[font=\small,st/.style={draw,rounded corners=3pt,minimum width=2.7cm,minimum height=1.1cm,align=center},>={Stealth}]
+\node[st] (p) {1. Préparer\\mots-clés du CV};
+\node[st,right=0.7cm of p] (s) {2. Chercher\\47 sources};
+\node[st,right=0.7cm of s] (c) {3. Nettoyer\\doublons, fermées};
+\node[st,right=0.7cm of c] (r) {4. Classer\\score et raisons};
+\draw[->] (p)--(s);\draw[->] (s)--(c);\draw[->] (c)--(r);
+\end{tikzpicture}
+\caption{Les quatre étapes d'un scan}\label{fig:scan}
+\source{réalisé par l'auteur}
+\end{figure}
+
+\section{Filtrage, doublons et confiance}
+Les offres brutes passent par trois contrôles avant d'entrer dans la base. Cette section décrit leur logique.
+
+\subsection{Filtre sur le titre, le niveau et le lieu}
+Un filtre applique des listes de mots à retenir et à écarter sur le titre, le niveau (stage, junior, senior), le lieu et la langue. Chaque décision garde ses raisons sous forme de codes (par exemple \code{senior:word:senior}), que l'interface traduit en phrase : l'étudiant voit pourquoi une offre a été écartée. Les titres sont comparés après repli des accents et regroupement de synonymes, de sorte que « développeur », « software engineer » et « dev » désignent le même rôle.
+
+\subsection{Doublons et offres fermées}
+Deux annonces sont des doublons si l'entreprise et le titre coïncident après suppression des accents, de la casse, des mentions « (H/F) », de la ponctuation, des formes juridiques (SARL, GmbH, etc.) et d'une date de republication en fin de titre. La clé obtenue est conservée avec toutes les adresses où l'offre a été vue. Pour les offres fermées, Khedma interroge la source ou la page elle-même et archive l'annonce quand le poste a disparu.
+
+\subsection{Score de confiance}\label{sec:confiance}
+Chaque offre reçoit un score de confiance de 0 à 100, sans modèle de langage, à partir de signaux que nous avons choisis après lecture d'annonces douteuses. Le tableau~\ref{tab:conf} en donne les principaux.
+
+\begin{table}[H]
+\centering
+\caption{Principaux signaux du score de confiance (départ à 100)}\label{tab:conf}
+\small
+\begin{tabularx}{\linewidth}{@{}Xr@{}}
+\toprule
+Signal & Variation\\
+\midrule
+Pas d'adresse de candidature, ou adresse invalide & $-40$ à $-50$\\
+Lien raccourci ou formulaire en ligne à la place de l'annonce & $-25$\\
+Frais demandés pour postuler ou se former & $-30$\\
+Annonce vieille de plus de 60 jours & $-25$\\
+Description de moins de 300 caractères & $-20$\\
+Domaine sans rapport avec le nom de l'entreprise & $-15$\\
+Consigne adressée à une IA dans le texte de l'annonce & $-15$\\
+Adresse de contact sur une messagerie grand public & $-10$\\
+\bottomrule
+\end{tabularx}
+\source{règles du module de confiance de Khedma, réalisé par l'auteur}
+\end{table}
+
+Un score d'au moins 90 donne le niveau « élevé », entre 60 et 89 le niveau « prudence », et en dessous le niveau « douteux ». Nous avons corrigé un cas limite en cours de route : une offre saisie à la main n'a par nature ni adresse de candidature ni date, et elle tombait à tort dans « douteux ». Elle reste désormais au pire en « prudence », ce que vérifie un test.
+
+\section{Évaluation de l'adéquation}
+Cette section présente le calcul du score d'une offre et le défaut de classement qui nous a conduits à le revoir.
+
+\subsection{Cinq dimensions}
+Le score d'adéquation va de 1 à 5. Il combine cinq dimensions : l'adéquation des compétences au CV, l'adéquation au rôle visé, le potentiel de croissance, la culture de l'entreprise et les signaux d'alerte. En mode hors ligne, la formule est la suivante :
+\begin{equation}
+S = 0{,}35\,A_{\text{comp}} + 0{,}25\,A_{\text{rôle}} + 0{,}15\,C + 0{,}10\,K + 0{,}15\,V
+\end{equation}
+où $A_{\text{comp}}$ est l'adéquation des compétences, $A_{\text{rôle}}$ celle du rôle, $C$ la croissance, $K$ la culture et $V$ le niveau de vigilance (un score élevé signifie peu d'alertes). Les poids sont des choix de conception, ajustés à la main ; nous ne les avons pas calibrés sur des données d'utilisateurs. Un modèle en ligne, s'il est disponible, produit les mêmes dimensions, et son résultat est validé par des règles avant d'être affiché : si la sortie est mal formée, l'application revient au calcul hors ligne.
+
+\subsection{Un défaut réel : l'ingénieur électricien}\label{sec:defaut}
+En testant avec notre propre CV, d'informatique et d'intelligence artificielle, nous avons vu apparaître en tête de la liste « Votre sélection » une offre « Intern Electrical R\&D Engineer ». L'analyse a montré deux causes. D'abord, le mot « engineer » était rangé parmi les synonymes de « développeur », ce qui validait le titre quel que soit le domaine. Ensuite, le calcul des compétences comptait des mots sans valeur de sélection, comme les langues parlées, les qualités générales et les outils bureautiques, ce qui gonflait la part de compétences retrouvées.
+
+Nous avons corrigé le problème à l'endroit commun à tous les appels, plutôt que cas par cas. Un titre qui contient un autre domaine d'ingénierie (électrique, mécanique, civil, chimique, etc.) cesse de valoir pour « développeur » sauf s'il parle aussi de logiciel. Un filtre de compétences écarte les langues, les qualités générales et les outils courants avant tout calcul. Enfin, quand le titre ne correspond à aucun des rôles visés, le score global est plafonné à 3 sur 5 et une alerte l'explique. Comme les scores hors ligne sont stockés, l'application recalcule désormais seule ceux déjà enregistrés au démarrage, quand les règles ou le profil changent : une empreinte conservée dans la table \code{kv} indique quand ce recalcul est nécessaire. Trois tests de non-régression protègent ce comportement.
+
+\subsection{Rôles et compétences visés}
+Avant d'évaluer, Khedma doit savoir ce que cherche l'étudiant. Les mots-clés de recherche viennent du CV : l'application cherche d'abord les intitulés de poste (titre, résumé, expériences), puis les compétences les plus citées. Un intitulé de poste n'est jamais un outil : « Flutter » ou « Power BI » dans une liste de compétences ne dit rien du rôle. Pour un rôle visé, la page Statistiques interroge aussi ESCO~\cite{esco} et affiche ses compétences essentielles et optionnelles, mises en cache 30 jours ; si le service est injoignable, la dernière réponse connue sert, sans être mémorisée comme un échec.
+
+\section{CV, lettre et suivi de candidature}
+Une fois l'offre retenue, l'étudiant prépare sa candidature dans un même espace de travail. Nous décrivons les trois fonctions qui l'accompagnent.
+
+\subsection{Lecture et génération de documents}
+L'import accepte le texte, le DOCX et le PDF. Pour un PDF scanné, sans couche de texte, le navigateur lit les pages avec Tesseract~\cite{tesseract} ; le fichier ne quitte pas l'ordinateur. Le CV et la lettre adaptés ne s'appuient que sur le contenu du CV : un contrôle supprime les champs à remplir restés vides (date, nom du recruteur) avant l'export. Le CV s'exporte en PDF, DOCX, Markdown et texte brut, avec sept modèles de mise en page ; un CV qui déborde légèrement est ajusté (interligne, marges, puis taille du texte) pour tenir sur une page. Un contrôle de lisibilité note de 0 à 100 la capacité d'un logiciel de recrutement à lire le CV, selon huit critères pondérés (tableau~\ref{tab:ats}).
+
+\begin{table}[H]
+\centering
+\caption{Critères du contrôle de lisibilité du CV (total 100)}\label{tab:ats}
+\small
+\begin{tabular}{@{}lr@{\hspace{2.5em}}lr@{}}
+\toprule
+Critère & Poids & Critère & Poids\\
+\midrule
+Titres de sections standard & 20 & Images (pas de texte en image) & 10\\
+Mise en page (une colonne) & 20 & Polices lisibles & 10\\
+Texte extractible & 15 & Jeu de caractères & 5\\
+Coordonnées présentes & 15 & Texte caché & 5\\
+\bottomrule
+\end{tabular}
+\source{module de contrôle de Khedma, pondérations reprises du projet \emph{career-ops} (licence MIT)}
+\end{table}
+
+\subsection{Pipeline de candidatures}
+Chaque candidature suit les huit étapes du tableau kanban de la figure~\ref{fig:pipeline}. La carte affiche si le CV et la lettre sont prêts, l'échéance de l'offre et les relances à faire. L'application demande confirmation avant de marquer une candidature comme envoyée sans documents, ou avant de sauter plusieurs étapes. Les entretiens et les relances s'exportent en \emph{iCalendar}~\cite{rfc5545}.
+
+\subsection{Préparation à l'entretien}
+Un coach propose des questions en français et en anglais, des entretiens simulés chronométrés avec un retour noté et une banque d'histoires selon la méthode STAR (\emph{Situation, Task, Action, Result}). Cette partie, moins centrale pour le projet, complète le parcours.
+
+\section{Validation et résultats}
+Nous avons validé le système par des tests automatiques, par l'usage sur un profil de démonstration et par un contrôle des sources.
+
+\subsection{Tests automatiques}
+La suite de tests unitaires compte 414 tests répartis dans 76 fichiers ; ils passent tous (commande \code{npm test}). Ils couvrent le filtrage, le score, les connecteurs sur réponses enregistrées, la génération et l'export des documents. Le tableau~\ref{tab:tests} les répartit par domaine.
+
+\begin{table}[H]
+\centering
+\caption{Fichiers de tests unitaires par domaine}\label{tab:tests}
+\small
+\begin{tabular}{@{}lr@{\hspace{2.5em}}lr@{}}
+\toprule
+Domaine & Fichiers & Domaine & Fichiers\\
+\midrule
+Connecteurs de sources & 13 & Moteur d'IA et règles & 8\\
+Cœur (filtre, score, géographie) & 12 & Recherche et mots-clés & 4\\
+Accès aux données & 9 & Candidatures & 4\\
+CV (import, export, contrôles) & 8 & Autres (coach, rapports, entreprises\ldots) & 18\\
+\bottomrule
+\end{tabular}
+\source{arborescence du dépôt, d'après \code{find src -name "*.test.ts"}}
+\end{table} Seize scénarios de bout en bout, exécutés avec Playwright~\cite{playwright} sur une base jetable, vérifient les parcours principaux et contrôlent l'accessibilité des pages avec axe. L'un d'eux, la lecture d'un CV scanné, échouait ; nous avons trouvé que le test refusait sans le savoir la confirmation de remplacement du CV existant, et nous l'avons corrigé.
+
+\subsection{Résultats sur le profil de démonstration}
+À la date de rédaction, la base contient 1\,602 offres, dont 201 évaluées. La figure~\ref{fig:offres} montre la liste classée, avec le score, la mention « estimation » quand il vient du calcul hors ligne, et le bouton pour postuler. Le tableau de suivi de la figure~\ref{fig:pipeline} compte 13 candidatures actives. Ces chiffres viennent d'un profil de démonstration et non d'un panel d'utilisateurs : ils montrent que le système fonctionne, pas qu'il améliore la recherche d'emploi.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\linewidth]{figures/shot-offres.png}
+\caption{Liste des offres classées par score d'adéquation}\label{fig:offres}
+\source{capture d'écran de Khedma, réalisée par l'auteur}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\linewidth]{figures/shot-pipeline.png}
+\caption{Tableau de suivi des candidatures}\label{fig:pipeline}
+\source{capture d'écran de Khedma, réalisée par l'auteur}
+\end{figure}
+
+\subsection{Limites constatées}
+Nous recensons les limites suivantes. Lors du dernier contrôle des sources (\code{npm run check:sources}), six connecteurs échouaient : \code{jobsch}, \code{jobup}, \code{personio}, \code{bamboohr}, \code{join} et \code{studysmarter}, soit parce que le site a changé, soit parce qu'il bloque les accès automatiques, ce que nous ne contournons pas. Le classement n'a pas été mesuré sur un jeu d'offres annotées par des étudiants ; ses poids restent donc des hypothèses. L'évaluation par un modèle en ligne n'a servi que sur peu d'offres \todo{nombre exact et raison : crédit, choix}. Enfin, l'application est monoposte et n'a pas été testée avec d'autres utilisateurs \todo{retours d'essai éventuels}.
+
+\section*{Conclusion}
+\addcontentsline{toc}{section}{Conclusion}
+Nous avons décrit la chaîne complète de Khedma, de la collecte polie des sources jusqu'au suivi des candidatures, et expliqué le défaut de classement qui nous a poussés à plafonner les offres hors rôle et à recalculer les scores hors ligne. La validation montre un système cohérent, testé automatiquement, mais encore peu évalué du point de vue de l'utilisateur.
