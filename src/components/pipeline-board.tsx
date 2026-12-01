@@ -231,7 +231,7 @@ export function PipelineBoard({ items, initialView }: { items: BoardItem[]; init
           </Menu>
           {/* Not sent yet: the next step is the review & apply step, which checks the CV and letter before marking it sent. */}
           {item.status === "evaluated" ? (
-            <Link href={`/app/pipeline/${item.id}?tab=overview`} className="inline-flex h-[26px] items-center gap-1 whitespace-nowrap rounded-[7px] bg-saffron px-2 text-[0.72rem] font-semibold text-saffron-ink hover:brightness-95">
+            <Link href={`/app/pipeline/${item.id}?tab=overview`} className={`inline-flex h-[26px] items-center gap-1 whitespace-nowrap rounded-[7px] px-2 text-[0.72rem] font-semibold ${item.deadline && item.deadline.slice(0, 10) < today ? "border border-line bg-surface text-ink-2 hover:bg-surface-2" : "bg-saffron text-saffron-ink hover:brightness-95"}`}>
               <Send size={12} aria-hidden="true" /> {t.offers2.apply}
             </Link>
           ) : next && (
