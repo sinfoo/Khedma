@@ -14,6 +14,8 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Third-party repos cloned for research, never part of the app.
     "research/**",
+    // E2E build output.
+    ".next-e2e/**",
   ]),
 ]);
 
