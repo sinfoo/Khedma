@@ -143,3 +143,11 @@ test("an English offline letter never opens with a French headline", async () =>
   assert.match(out, /As an engineering student at ENIT, I am writing/);
   assert.ok(!/Élève/.test(out) && !/Python, English/.test(out));
 });
+
+test("an offer outside the target roles is never worth applying to", () => {
+  const p = profile({ target_roles: ["Ingénieur Logiciel", "Machine Learning"], skills: ["Python"], cv_md: "Python" });
+  const other = heuristicEvaluate(job({ title: "Intern Electrical R&D Engineer", type: "stage", description: "English, Communication, mentoring, internship." }), p);
+  assert.ok(other.global <= 3 && other.verdict === "skip");
+  const fit = heuristicEvaluate(job({ title: "Software Engineer Intern", type: "stage", description: "Python, internship, mentoring." }), p);
+  assert.ok(fit.global > other.global);
+});

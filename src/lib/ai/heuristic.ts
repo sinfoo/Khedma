@@ -2,6 +2,7 @@
 import type { Evaluation, InterviewPrep, Job, Locale, Profile, SkillGap, UpskillPlan } from "../types";
 import { inTargetPlaces } from "../geo";
 import { isRoleSkill } from "../search/cv-keywords";
+import { compilePositives, titleMatch } from "../search/filter";
 
 // ---------- skills ----------
 // "Canonical|alias|alias". Aliases chosen to avoid plain English/French words
@@ -115,7 +116,8 @@ function profileSkillSet(profile: Profile): Set<string> {
 
 function splitSkills(job: Job, profile: Profile) {
   const have = profileSkillSet(profile);
-  const jobSkills = extractSkills(jobText(job));
+  // Languages, soft skills and everyday tools are in every posting and CV: they say nothing about the fit.
+  const jobSkills = extractSkills(jobText(job)).filter(isRoleSkill);
   const matched = jobSkills.filter((s) => have.has(s.toLowerCase()));
   const missing = jobSkills.filter((s) => !have.has(s.toLowerCase()));
   return { jobSkills, matched, missing };
@@ -142,8 +144,6 @@ export function heuristicEvaluate(job: Job, profile: Profile): Omit<Evaluation, 
   const { jobSkills, matched, missing } = splitSkills(job, profile);
 
   // match
-  const ratio = jobSkills.length ? matched.length / jobSkills.length : 0.5;
-  const match = score(1 + 4 * Math.min(1, ratio * 1.25));
 
   // target
   const titleTok = new Set(tokens(job.title));
@@ -153,6 +153,12 @@ export function heuristicEvaluate(job: Job, profile: Profile): Omit<Evaluation, 
         return t.length ? t.filter((x) => titleTok.has(x)).length / t.length : 0;
       }))
     : 0.5;
+  // No skill named (many postings are a title and a link): the title is the only evidence, so it cannot score high.
+  const ratio = jobSkills.length ? matched.length / jobSkills.length : roleScore * 0.7;
+  const match = score(1 + 4 * Math.min(1, ratio * 1.25));
+  // A title that matches none of the target roles, in synonym terms too, is another job: never "worth applying".
+  const specificRoles = profile.target_roles.filter((r) => compilePositives([r]).some((p) => p.matcher || p.tokens.length));
+  const offTarget = specificRoles.length > 0 && roleScore === 0 && !titleMatch(job.title, compilePositives(specificRoles));
   const typeOk = profile.target_types.length === 0 || profile.target_types.includes(job.type) ? 1 : 0;
   const locOk = job.remote || profile.target_locations.length === 0 || inTargetPlaces(job.location, profile.target_locations) ? 1 : 0;
   const target = score(1 + 4 * (0.5 * roleScore + 0.3 * typeOk + 0.2 * locOk));
@@ -191,12 +197,14 @@ export function heuristicEvaluate(job: Job, profile: Profile): Omit<Evaluation, 
   }
   if (/frais (de |d')(dossier|inscription|candidature)|payer pour postuler|pay to apply|application fee|registration fee/.test(lc))
     flag(2, "Frais demandés au candidat", "Candidate asked to pay a fee");
+  if (offTarget) flag(0, "Intitulé éloigné de vos rôles cibles", "Title far from your target roles");
   if (job.description.trim().length < 200) flag(1, "Description trop courte", "Description too short");
   if (/@(gmail|yahoo|hotmail|outlook)\./.test(lc)) flag(0.5, "Contact via adresse e-mail personnelle", "Contact through a personal email address");
   const red_flags = score(red);
   const cultureScore = score(culture);
 
-  const global = score(0.35 * match + 0.25 * target + 0.15 * growth + 0.1 * cultureScore + 0.15 * red_flags);
+  const raw = 0.35 * match + 0.25 * target + 0.15 * growth + 0.1 * cultureScore + 0.15 * red_flags;
+  const global = score(offTarget ? Math.min(raw, 3.0) : raw);
   const verdict = verdictFor(global);
 
   const summary = fr
