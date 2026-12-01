@@ -9,6 +9,8 @@ declare global {
  */
 export function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs" || globalThis.__khedmaAutoTimer) return;
+  // Offline scores written by an older rule set are brought up to date once, at start-up.
+  void import("./lib/repo/evaluations").then((m) => m.rescoreOfflineEvaluations()).catch(() => {});
   const tick = () =>
     fetch(`http://127.0.0.1:${process.env.PORT ?? "3000"}/api/sources/scan`, { method: "POST", headers: { "content-type": "application/json" }, body: '{"trigger":"auto"}' })
       .then((r) => r.body?.cancel())

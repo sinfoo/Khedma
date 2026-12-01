@@ -19,7 +19,7 @@ import { cvKeywords, EVERYDAY_TOOLS, LANGUAGE_WORDS, SOFT_SKILLS } from "../sear
 import { sweep } from "../search/sweep";
 import { extractSkills } from "../ai/heuristic";
 import { cvForMatching } from "./offers";
-import { latestEvaluationV2 } from "./evaluations";
+import { latestEvaluationV2, rescoreOfflineEvaluations } from "./evaluations";
 
 export { getSearchPrefs, setSearchPrefs } from "../search/store";
 export { sweep } from "../search/sweep";
@@ -738,6 +738,7 @@ export function rerankOpenJobs(): number {
     d.exec("ROLLBACK");
     throw e;
   }
+  rescoreOfflineEvaluations();
   return jobs.length;
 }
 

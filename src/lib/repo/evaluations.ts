@@ -1,5 +1,6 @@
 // Evaluation v2 storage: extra JSON columns on the evaluations row, triage settings, priority companies.
-import { db, insertEvaluation, kvGet, kvSet, migrate } from "../db";
+import { db, getJob, getProfile, insertEvaluation, kvGet, kvSet, migrate } from "../db";
+import { heuristicEvaluate } from "../ai/heuristic";
 import type { Evaluation } from "../types";
 import { normalizeCompany } from "../company/normalize";
 import { outcomeNote } from "../reports/digest";
@@ -115,4 +116,43 @@ export function outcomeCalibration(): string {
   } catch {
     return ""; // apply_packs not created yet
   }
+}
+
+// ---------- offline scores follow the rules and the profile ----------
+/** Bump when heuristicEvaluate changes: stored offline scores are then recomputed once. */
+const OFFLINE_RULES = 2;
+const SIG_KEY = "eval:offline-sig";
+
+/**
+ * Recomputes the latest offline ("heuristic") evaluation of every offer against the current profile. Model
+ * evaluations are never touched. Skipped when neither the rules nor the profile changed since the last run
+ * (`force` to run anyway). Returns how many were updated.
+ */
+export function rescoreOfflineEvaluations(force = false): number {
+  schema();
+  const profile = getProfile();
+  const sig = `${OFFLINE_RULES}:${JSON.stringify([profile.target_roles, profile.target_types, profile.target_locations, profile.skills, profile.cv_md.length, profile.cv_md.slice(0, 200)])}`;
+  if (!force && kvGet<string>(SIG_KEY, "") === sig) return 0;
+  const d = db();
+  const rows = d
+    .prepare("SELECT e.id, e.job_id FROM evaluations e JOIN (SELECT job_id, MAX(id) AS id FROM evaluations GROUP BY job_id) m ON m.id = e.id WHERE e.engine = 'heuristic'")
+    .all() as { id: number; job_id: number }[];
+  const upd = d.prepare("UPDATE evaluations SET global = ?, match = ?, target = ?, growth = ?, culture = ?, red_flags = ?, strengths = ?, gaps = ?, flags = ?, verdict = ?, summary = ? WHERE id = ?");
+  let n = 0;
+  d.exec("BEGIN");
+  try {
+    for (const r of rows) {
+      const job = getJob(r.job_id);
+      if (!job) continue;
+      const e = heuristicEvaluate(job, profile);
+      upd.run(e.global, e.match, e.target, e.growth, e.culture, e.red_flags, JSON.stringify(e.strengths), JSON.stringify(e.gaps), JSON.stringify(e.flags), e.verdict, e.summary, r.id);
+      n++;
+    }
+    d.exec("COMMIT");
+  } catch (err) {
+    d.exec("ROLLBACK");
+    throw err;
+  }
+  kvSet(SIG_KEY, sig);
+  return n;
 }
