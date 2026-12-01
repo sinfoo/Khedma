@@ -125,6 +125,14 @@ export default defineMessages({
         otherCountries: "Show all countries ({n} more boards)",
         myCountries: "Only my countries",
       },
+      steps: {
+        label: "Scan steps",
+        prepare: { title: "Prepare", detail: "Reading your CV and choosing keywords" },
+        search: { title: "Search", detail: "{done} of {total} sources read" },
+        clean: { title: "Clean up", detail: "Removing duplicates and closed postings" },
+        rank: { title: "Rank", detail: "Matching what is left to your CV" },
+        state: { done: "done", active: "in progress", todo: "waiting" },
+      },
       nextTitle: "What happens",
       idleSteps: [
         "Khedma reads every source with your keywords, about a minute or two.",
@@ -727,6 +735,14 @@ export default defineMessages({
         lead: "Les sites que Khedma lit, les entreprises que vous suivez, le catalogue et l'historique des scans.",
         otherCountries: "Afficher tous les pays ({n} sites de plus)",
         myCountries: "Seulement mes pays",
+      },
+      steps: {
+        label: "Étapes du scan",
+        prepare: { title: "Préparer", detail: "Lecture de votre CV et choix des mots-clés" },
+        search: { title: "Chercher", detail: "{done} sources lues sur {total}" },
+        clean: { title: "Nettoyer", detail: "Doublons et annonces closes retirés" },
+        rank: { title: "Classer", detail: "Comparaison de ce qui reste avec votre CV" },
+        state: { done: "terminé", active: "en cours", todo: "en attente" },
       },
       nextTitle: "Ce qui se passe",
       idleSteps: [

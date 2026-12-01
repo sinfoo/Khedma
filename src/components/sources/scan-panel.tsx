@@ -530,6 +530,7 @@ export function ScanPanel({
               <span className="mono whitespace-nowrap text-[0.75rem] text-muted">{scanning ? `${elapsed} s` : ""}</span>
             </div>
 
+            {scanning && <ScanSteps m={m} active={!plan ? 0 : finished < total ? 1 : done ? 3 : 2} finished={finished} total={total} />}
             {!scanning && searchForm}
             <div className="grid items-center gap-[18px] px-[18px] pb-2 pt-[18px] md:grid-cols-[auto_minmax(0,1fr)]">
               {/* Radar: 3 rings, sweep, one blip per source. Decorative, so phones skip it and see the feed sooner. */}
@@ -1151,4 +1152,55 @@ function whyText(t: Dict, locale: string, code: string): string {
     case "skills": return fmt(w.skills, { v: v.replace(/,/g, ", ") });
     default: return code;
   }
+}
+
+/** Four steps with a connecting line that fills as the scan moves on; the active step pulses, finished ones show a drawn check. */
+function ScanSteps({ m, active, finished, total }: { m: Dict["sources2"]["scan2"]; active: number; finished: number; total: number }) {
+  const keys = ["prepare", "search", "clean", "rank"] as const;
+  return (
+    <ol aria-label={m.steps.label} className="relative grid grid-cols-4 gap-2 border-b border-line px-[18px] py-4">
+      {/* Track and fill: the fill stops at the centre of the active step. */}
+      <span aria-hidden="true" className="absolute left-[calc(18px+12.5%)] right-[calc(18px+12.5%)] top-[34px] h-0.5 rounded-full bg-surface-3">
+        <span className="block h-full rounded-full bg-accent" style={{ width: `${(Math.min(active, 3) / 3) * 100}%`, transition: "width .8s cubic-bezier(.2,.7,.2,1)" }} />
+      </span>
+      {keys.map((k, i) => {
+        const state = i < active ? "done" : i === active ? "active" : "todo";
+        const detail = k === "search" ? fmt(m.steps.search.detail, { done: finished, total }) : m.steps[k].detail;
+        return (
+          <li key={k} aria-current={state === "active" ? "step" : undefined} className="relative flex min-w-0 flex-col items-center text-center">
+            <span
+              className="relative z-10 grid size-[34px] place-items-center rounded-full text-[0.8rem] font-bold"
+              style={{
+                background: state === "todo" ? "var(--surface-2)" : state === "done" ? "var(--success-soft)" : "var(--accent)",
+                color: state === "todo" ? "var(--muted)" : state === "done" ? "var(--success)" : "var(--accent-ink)",
+                boxShadow: `inset 0 0 0 1px ${state === "done" ? "var(--success)" : state === "active" ? "var(--accent)" : "var(--line-strong)"}`,
+                animation: state === "active" ? "pulse-soft 1.6s ease-out infinite" : undefined,
+                transition: "background .35s, color .35s, box-shadow .35s",
+              }}
+            >
+              {state === "done" ? (
+                <svg key="check" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M3.5 8.5l3 3 6-6.5" style={{ ["--dash" as string]: 20, strokeDasharray: 20, animation: "draw .4s ease both" }} />
+                </svg>
+              ) : state === "active" ? (
+                <Loader2 size={16} className="animate-spin" aria-hidden="true" />
+              ) : (
+                i + 1
+              )}
+            </span>
+            <span className={`mt-1.5 text-[0.8rem] font-semibold ${state === "todo" ? "text-muted" : "text-ink"}`}>
+              {m.steps[k].title}
+              <span className="sr-only"> ({m.steps.state[state]})</span>
+            </span>
+            {/* Only the active step explains itself, so the row stays calm. */}
+            {state === "active" && (
+              <span key={`${k}-${finished}`} className="mt-0.5 hidden text-[0.7rem] leading-snug text-muted sm:block" style={{ animation: "rise .3s ease both" }}>
+                {detail}
+              </span>
+            )}
+          </li>
+        );
+      })}
+    </ol>
+  );
 }
