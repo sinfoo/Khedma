@@ -34,11 +34,13 @@ $("fill").addEventListener("click", async () => {
     const results = await run(true).catch(() => run(false));
     const filled = results.reduce((n, r) => n + (r.result?.filled ?? 0), 0);
     const missed = results.flatMap((r) => r.result?.missed ?? []);
+    const left = results.flatMap((r) => r.result?.left ?? []);
     out(
       [
         data.job ? `Candidature : ${data.job.title}, ${data.job.company}` : "Aucune candidature Khedma pour cette page : profil seulement.",
         `${filled} champ(s) rempli(s), encadrés en bleu.`,
-        missed.length ? `À remplir vous-même : ${missed.join(" · ")}` : "",
+        left.length ? `Questions sensibles, laissées à votre choix : ${left.join(" · ")}` : "",
+        missed.length ? `À remplir vous-même (encadrés en orange) : ${missed.join(" · ")}` : "",
         "Vérifiez tout, puis envoyez vous-même.",
       ]
         .filter(Boolean)

@@ -69,6 +69,31 @@ test("a scanned PDF CV (no text layer) is read with OCR in the browser and becom
   expect(JSON.parse(scans[0]).keywords).toEqual(expect.arrayContaining(["react"]));
 });
 
+test("Khedma Fill: dropdowns and yes/no questions follow the saved answers, sensitive ones stay empty", async ({ page }) => {
+  await page.route("https://form.test/**", (r) => r.fulfill({ contentType: "text/html; charset=utf-8", body: `<form>
+    <label for="w">Are you legally authorized to work in France?</label>
+    <select id="w" required><option value="">Select...</option><option value="y">Yes</option><option value="n">No</option></select>
+    <fieldset><legend>Do you need visa sponsorship?</legend>
+      <label><input type="radio" name="s" value="y"> Yes</label><label><input type="radio" name="s" value="n"> No</label></fieldset>
+    <label for="g">Gender</label><select id="g" required><option value="">Select...</option><option value="m">Male</option><option value="f">Female</option></select>
+    <label><input type="checkbox" id="c"> I agree to the privacy policy</label>
+  </form>` }));
+  await page.goto("https://form.test/apply");
+  await page.addScriptTag({ path: "extension/fill.js" });
+  const data = { answers: [
+    { question: "Are you legally authorized to work in France?", answer: "Yes" },
+    { question: "Do you need visa sponsorship?", answer: "No" },
+    { question: "Gender", answer: "Male" },
+  ] };
+  const r = await page.evaluate((d) => (globalThis as unknown as { __khedmaFill: (x: unknown) => { filled: number; missed: string[] } }).__khedmaFill(d), data);
+  expect(r.filled).toBe(2);
+  expect(r.missed).toContain("Gender");
+  await expect(page.locator("#w")).toHaveValue("y");
+  await expect(page.locator('input[name=s][value=n]')).toBeChecked();
+  await expect(page.locator("#g")).toHaveValue("");
+  await expect(page.locator("#c")).not.toBeChecked();
+});
+
 test("Auto scan reads the profile CV and scans with its keywords", async ({ page }) => {
   let body: { keywords?: string[] } = {};
   await page.route("**/api/sources/scan", (r) => {

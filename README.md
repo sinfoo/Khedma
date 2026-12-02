@@ -109,5 +109,6 @@ Some parts adapt ideas or code from these open-source projects:
 | [open-career-skills](https://github.com/squerne/open-career-skills) | MIT | truthfulness rules for AI writing |
 | [ai-job-search](https://github.com/MadsLorentzen/ai-job-search) | MIT | application gates, follow-up cadence |
 | [career-ops](https://github.com/career-ops-hq/career-ops) | MIT | triage, calibration, writing checks |
+| [AutoInternshipClaude](https://github.com/pqthangv/AutoInternshipClaude) | MIT | dropdown and yes/no handling in the Khedma Fill browser extension, sensitive-question list |
 
 Libraries: [postal-mime](https://github.com/postalsys/postal-mime) (MIT-0), [tesseract.js](https://github.com/naptha/tesseract.js) and [PDF.js](https://github.com/mozilla/pdf.js) (Apache-2.0), [unpdf](https://github.com/unjs/unpdf) (MIT), [lucide](https://lucide.dev) (ISC).

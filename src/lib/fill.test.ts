@@ -9,7 +9,8 @@ import path from "node:path";
 process.env.KHEDMA_DB = path.join(mkdtempSync(path.join(tmpdir(), "khedma-fill-")), "test.db");
 
 // The extension's matcher (plain browser script); it exports its pure parts under node.
-const { classify, answerFor } = createRequire(import.meta.url)("../../extension/fill.js") as {
+const { classify, answerFor, optionFor } = createRequire(import.meta.url)("../../extension/fill.js") as {
+  optionFor: (options: { text: string; value: string }[], answer: string) => { text: string; value: string } | null;
   classify: (label: string) => string | null;
   answerFor: (label: string, answers: { question: string; answer: string }[]) => string | null;
 };
@@ -42,6 +43,17 @@ test("a custom question finds its saved answer, accents and punctuation aside; s
   assert.equal(answerFor("Pourquoi souhaitez vous rejoindre Doctolib *", answers), "Parce que…");
   assert.equal(answerFor("Pourquoi ?", answers), null);
   assert.equal(answerFor("Quel est votre salaire attendu ?", answers), null);
+});
+
+test("a saved answer picks the dropdown or radio option it means, never a placeholder", () => {
+  const yn = [{ text: "Sélectionner…", value: "" }, { text: "Oui", value: "1" }, { text: "Non, je dois être parrainé", value: "2" }];
+  assert.equal(optionFor(yn, "Yes")?.value, "1");
+  assert.equal(optionFor(yn, "non")?.value, "2");
+  assert.equal(optionFor(yn, "Peut-être"), null);
+  const lv = [{ text: "Select", value: "" }, { text: "Master's degree", value: "m" }, { text: "Bachelor's degree", value: "b" }];
+  assert.equal(optionFor(lv, "Master's degree")?.value, "m");
+  assert.equal(optionFor(lv, "Select"), null);
+  assert.equal(optionFor(lv, ""), null);
 });
 
 test("the page of a posting, or its apply sub-page, finds the application and its saved answers", async () => {
