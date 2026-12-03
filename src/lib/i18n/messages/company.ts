@@ -137,7 +137,7 @@ export default defineMessages({
   },
   fr: {
     title: "Entreprises",
-    lead: "{n} employeurs · {open} offres ouvertes · {r} recherchées",
+    lead: "{n} {n:employeur|employeurs} · {open} {open:offre ouverte|offres ouvertes} · {r} {r:recherchée|recherchées}",
     back: "Toutes les entreprises",
     emptyTitle: "Aucune entreprise pour l'instant",
     emptyHint: "Les entreprises apparaissent automatiquement dès que vous ajoutez ou scannez des offres. Chaque employeur a sa fiche, une recherche et une vérification de ses annonces.",
@@ -155,7 +155,7 @@ export default defineMessages({
     checking: "Vérification…",
     checkDone: "{open} ouvertes · {closed} fermées · {unknown} inconnues",
     archiveClosed: "Archiver {n} fermée(s)",
-    archived: "{n} offres archivées",
+    archived: "{n} {n:offre archivée|offres archivées}",
     nothingToCheck: "Aucune offre suivie avec une URL publique à vérifier.",
     openOffers: "{n} ouverte(s)",
     noOpen: "Aucune offre ouverte",

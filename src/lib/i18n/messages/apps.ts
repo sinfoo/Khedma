@@ -778,7 +778,7 @@ export default defineMessages({
     },
     stats: {
       active: "Candidatures actives",
-      activeHint: "{n} suivies au total",
+      activeHint: "{n} {n:suivie|suivies} au total",
       responseRate: "Taux de réponse",
       responseHint: "Sur {n} candidatures envoyées",
       interviewsWeek: "Entretiens cette semaine",

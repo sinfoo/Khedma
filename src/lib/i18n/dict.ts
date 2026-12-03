@@ -477,10 +477,10 @@ const pick = (l: Locale) =>
 
 export const dicts: Record<Locale, Dict> = { en: { ...en, ...pick("en") }, fr: { ...fr, ...pick("fr") } };
 
-/** Tiny interpolation: fmt("{n} offers", { n: 3 }); plurals as {n:one|other}: fmt("{n} {n:offer|offers}", { n: 1 }). */
+/** Tiny interpolation: fmt("{n} offers", { n: 3 }); plurals as {n:one|other} (a branch may hold plain {vars}): fmt("{n} {n:offer|offers}", { n: 1 }). */
 export function fmt(s: string, vars: Record<string, string | number>): string {
   return s
-    .replace(/\{(\w+):([^|}]*)\|([^}]*)\}/g, (_, k, one, other) => (Number(vars[k]) === 1 ? one : other))
+    .replace(/\{(\w+):((?:[^|{}]|\{\w+\})*)\|((?:[^{}]|\{\w+\})*)\}/g, (_, k, one, other) => (Number(vars[k]) === 1 ? one : other))
     .replace(/\{(\w+)\}/g, (_, k) => String(vars[k] ?? ""));
 }
 

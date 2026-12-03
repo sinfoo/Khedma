@@ -342,8 +342,8 @@ export default defineMessages({
       noneTop: "Aucune offre évaluée en attente. Évaluez des offres d'abord.",
       noneLessons: "Aucune leçon cette semaine. Quand une candidature se termine, notez ce que vous en retenez dans son espace (« Après l'envoi »).",
       focusKeys: {
-        evaluateBacklog: "{n} offres ouvertes n'ont pas encore de score : évaluez les 20 meilleures depuis Aujourd'hui ou Offres (facultatif).",
-        applyTop: "Postulez à {first} (score {score}) et aux {n} meilleures offres avant leur date limite.",
+        evaluateBacklog: "{n} {n:offre ouverte n'a|offres ouvertes n'ont} pas encore de score : évaluez les 20 meilleures depuis Aujourd'hui ou Offres (facultatif).",
+        applyTop: "Postulez à {first} (score {score}) et {n:à l'offre la plus proche|aux {n} meilleures offres} avant leur date limite.",
         followUp: "Relancez {n} {n:candidature|candidatures} sans réponse depuis une semaine.",
         deadlines: "{n} dates limites la semaine prochaine — commencez par {first}.",
         prepInterviews: "Préparez {n} {n:entretien|entretiens} des deux prochaines semaines.",

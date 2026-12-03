@@ -25,6 +25,10 @@ const pickValues = (j: NewJob | PastedOffer, url = ""): FormValues => ({
   url,
 });
 
+/** Server errors are English codes/strings: show them in the user's language. */
+const fetchError = (m: { url: string; private: string; other: string }, e: string) =>
+  /private|local/i.test(e) ? m.private : /invalid url|http\(s\)|^url$|^missing$/i.test(e) ? m.url : `${m.other} (${e})`;
+
 export function AddOffer() {
   const { t, locale } = useT();
   const o = t.offers2;
@@ -105,7 +109,7 @@ export function AddOffer() {
               </div>
               <p id="fetch-hint" className="hint">{o.urlHint}</p>
               <div aria-live="polite">
-                {fetched?.error && <p role="alert" className="mt-3 text-sm text-danger">{t.common.error} : {fetched.error}</p>}
+                {fetched?.error && <p role="alert" className="mt-3 text-sm text-danger">{fetchError(o.fetchErr, fetched.error)}</p>}
                 {fetched?.job && <p className="mt-3 text-sm text-success">{o.fetched}</p>}
               </div>
             </form>
