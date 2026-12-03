@@ -41,7 +41,7 @@ export type DraftState = Omit<ProfileDraft, "extra"> & { extra: Omit<ProfileExtr
 export function jumpTo(href: string) {
   const el = document.querySelector<HTMLElement>(href);
   if (!el) return;
-  el.scrollIntoView({ behavior: "smooth", block: "center" });
+  el.scrollIntoView({ block: "center" });
   const target = el.matches("input,textarea,select,button") ? el : el.querySelector<HTMLElement>("input,textarea,select,button");
   (target ?? el).focus({ preventScroll: true });
 }
@@ -309,7 +309,7 @@ export function ProfileEditor({ initial, upload: initialUpload, uploadText: init
             {mode === "split" && (
               <div className="grid gap-4 lg:grid-cols-2">
                 <MarkdownEditor id="cv-md" label={p2.cv.editorLabel} value={d.cv_md} onChange={(v) => update({ cv_md: v })} describedBy="cv-meta" />
-                <div className="hidden max-h-[70vh] overflow-auto rounded-[14px] border border-line bg-white px-8 py-7 text-[#1f242c] shadow-[var(--shadow)] lg:block" aria-label={p2.cv.preview}>
+                <div className="hidden max-h-[70vh] overflow-auto rounded-[14px] border border-line bg-white px-8 py-7 text-[#1f242c] paper shadow-[var(--shadow)] lg:block" aria-label={p2.cv.preview}>
                   {d.cv_md.trim() ? <Markdown>{d.cv_md}</Markdown> : <p className="text-sm text-muted">{p2.cv.previewEmpty}</p>}
                 </div>
               </div>
@@ -317,7 +317,7 @@ export function ProfileEditor({ initial, upload: initialUpload, uploadText: init
             {mode === "write" && <MarkdownEditor id="cv-md" label={p2.cv.editorLabel} value={d.cv_md} onChange={(v) => update({ cv_md: v })} describedBy="cv-meta" />}
             {mode === "preview" &&
               (d.cv_md.trim() ? (
-                <div className="min-h-[55vh] rounded-[14px] border border-line bg-white px-10 py-9 text-[#1f242c] shadow-[var(--shadow)]">
+                <div className="min-h-[55vh] rounded-[14px] border border-line bg-white px-10 py-9 text-[#1f242c] paper shadow-[var(--shadow)]">
                   <Markdown>{d.cv_md}</Markdown>
                 </div>
               ) : (

@@ -370,6 +370,8 @@ select.input { padding-right: 2rem; }
   .seg-btn { height: 2.5rem; }
 }
 
+/* WCAG 2.5.8: native checkboxes and radios reach the 24px minimum on touch screens. */
+@media (pointer: coarse) { input[type="checkbox"], input[type="radio"] { width: 1.5rem; height: 1.5rem; } }
 .chip {
   display: inline-flex;
   align-items: center;
@@ -527,6 +529,8 @@ dialog::backdrop { background: rgb(5 8 12 / 0.55); backdrop-filter: blur(3px); }
 }
 
 /* Markdown documents */
+/* A white sheet of paper keeps the light palette in the dark theme (the CV preview). */
+.paper { --ink: #12161d; --ink-2: #333b48; --line: #e2dfd6; --surface-2: #f0eee8; --accent-text: #0a4f96; }
 .prose-doc { line-height: 1.65; max-width: 74ch; color: var(--ink-2); }
 .prose-doc h2 { font-size: 1.35rem; color: var(--ink); margin: 0 0 0.6rem; }
 .prose-doc h3 { font-size: 1.05rem; color: var(--ink); margin: 1.4rem 0 0.4rem; padding-bottom: 0.25rem; border-bottom: 1px solid var(--line); }

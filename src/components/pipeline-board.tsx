@@ -352,7 +352,7 @@ export function PipelineBoard({ items, initialView }: { items: BoardItem[]; init
           <select
             className="input !h-9 !w-auto !py-0 text-sm"
             value=""
-            onChange={(e) => document.getElementById(`col-${e.target.value}`)?.closest("section")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+            onChange={(e) => document.getElementById(`col-${e.target.value}`)?.closest("section")?.scrollIntoView({ block: "start" })}
           >
             <option value="" disabled>—</option>
             {ACTIVE.map((s) => (

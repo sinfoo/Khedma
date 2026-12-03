@@ -191,7 +191,7 @@ export function CalendarView({
                           onClick={() => {
                             setSelected(g.key);
                             // Below the grid on a phone: bring the day into view so the tap visibly does something.
-                            if (window.matchMedia("(max-width: 1023px)").matches) document.getElementById("day-h")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+                            if (window.matchMedia("(max-width: 1023px)").matches) document.getElementById("day-h")?.scrollIntoView({ block: "nearest" });
                             setFocused(g.key);
                           }}
                           onKeyDown={(e) => onKey(e, idx)}

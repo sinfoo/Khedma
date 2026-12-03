@@ -96,7 +96,7 @@ export default async function LearnPage({ searchParams }: PageProps<"/app/learn"
             <label htmlFor="learn-q" className="sr-only">{m.search}</label>
             <input id="learn-q" name="q" defaultValue={q} placeholder={m.searchPh} className="input !h-10 min-w-0 flex-1" />
             <button type="submit" className="btn btn-primary !h-10">
-              <Search size={15} aria-hidden="true" /> <span className="hidden sm:inline">{m.search}</span>
+              <Search size={15} aria-hidden="true" /> <span className="max-sm:sr-only">{m.search}</span>
             </button>
           </div>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">

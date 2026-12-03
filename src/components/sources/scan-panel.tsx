@@ -333,7 +333,7 @@ export function ScanPanel({
         {countryChips.slice(0, allCountries || countryChips.length <= 8 ? undefined : 6).map((code) => {
           const on = countries.includes(code);
           return (
-            <button key={code} type="button" aria-pressed={on} disabled={busy} className={`chip !h-6 cursor-pointer !py-0 text-[0.7rem] ${on ? "chip-accent" : "opacity-70"}`} onClick={() => setCountries((cs) => (on ? (cs.length > 1 ? cs.filter((x) => x !== code) : cs) : [...cs, code]))}>
+            <button key={code} type="button" aria-pressed={on} disabled={busy} className={`chip !h-6 cursor-pointer !py-0 text-[0.7rem] ${on ? "chip-accent" : ""}`} onClick={() => setCountries((cs) => (on ? (cs.length > 1 ? cs.filter((x) => x !== code) : cs) : [...cs, code]))}>
               {countryName(code)}
             </button>
           );
@@ -383,7 +383,7 @@ export function ScanPanel({
               type="button"
               aria-pressed={on}
               disabled={busy}
-              className={`chip !h-6 cursor-pointer !py-0 text-[0.7rem] ${on ? "chip-accent" : "opacity-70"}`}
+              className={`chip !h-6 cursor-pointer !py-0 text-[0.7rem] ${on ? "chip-accent" : ""}`}
               onClick={() => {
                 const next = on ? types.filter((x) => x !== ty) : [...types, ty];
                 setTypes(next);
