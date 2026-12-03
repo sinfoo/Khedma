@@ -119,12 +119,18 @@ export function db(): DatabaseSync {
   if (globalThis.__khedmaDb) return globalThis.__khedmaDb;
   mkdirSync(path.dirname(DB_PATH), { recursive: true });
   const d = new DatabaseSync(DB_PATH);
-  d.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;");
+  d.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;"); // wait for another process (dev + start) instead of failing at once
   // Accent- and case-insensitive search: SQL `fold(col) LIKE fold(query)`.
   d.function("fold", { deterministic: true }, (s) => fold(String(s ?? "")));
   d.exec(SCHEMA);
-  globalThis.__khedmaDb = d;
-  runCoreMigrations(d);
+  globalThis.__khedmaDb = d; // set first: migrations call db() themselves
+  try {
+    runCoreMigrations(d);
+  } catch (e) {
+    globalThis.__khedmaDb = undefined; // a half-migrated handle must not be served to the next caller
+    d.close();
+    throw e;
+  }
   return d;
 }
 

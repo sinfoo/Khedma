@@ -33,8 +33,8 @@ const columns = (t: string) => (db().prepare(`PRAGMA table_info(${q(t)})`).all()
 const foreignKeys = (t: string) => (db().prepare(`PRAGMA foreign_key_list(${q(t)})`).all() as Row[]).map((r) => ({ from: r.from as string, table: r.table as string }));
 const parents = (t: string) => foreignKeys(t).map((f) => f.table);
 const count = (t: string) => (db().prepare(`SELECT COUNT(*) AS n FROM ${q(t)}`).get() as Row).n as number;
-/** kv rows holding API keys entered in Settings. */
-const secret = (t: string, r: Row) => t === "kv" && String(r.key ?? "").startsWith(KEY_PREFIX);
+/** kv rows holding API keys entered in Settings, and the extension/bookmarklet token: neither belongs in a file you may share. */
+const secret = (t: string, r: Row) => t === "kv" && (String(r.key ?? "").startsWith(KEY_PREFIX) || r.key === "clip_token");
 
 export interface Backup {
   app: "khedma";
@@ -105,10 +105,10 @@ export function restoreBackup(b: Backup, mode: "merge" | "replace"): { inserted:
     d.exec("PRAGMA foreign_keys = OFF");
     d.exec("BEGIN");
     try {
-      for (const t of [...order].reverse()) d.exec(t === "kv" ? `DELETE FROM kv WHERE key NOT LIKE '${KEY_PREFIX}%'` : `DELETE FROM ${q(t)}`);
+      for (const t of [...order].reverse()) d.exec(t === "kv" ? `DELETE FROM kv WHERE key NOT LIKE '${KEY_PREFIX}%' AND key <> 'clip_token'` : `DELETE FROM ${q(t)}`);
       for (const t of order) {
         const cols = columns(t).map((c) => c.name);
-        for (const row of b.tables[t] ?? []) inserted += insert(t, row, cols, true).changes;
+        for (const row of b.tables[t] ?? []) inserted += insert(t, row, cols, false).changes; // plain INSERT: a bad row rolls the whole restore back instead of vanishing
       }
       if (!count("profile")) d.exec("INSERT OR IGNORE INTO profile (id) VALUES (1)");
       d.exec("COMMIT");
