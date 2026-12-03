@@ -98,7 +98,10 @@ export function make(site: JobCloudSite) {
           error = e;
           continue;
         }
-        jobs.push(...parseJobcloudSearch(text, site));
+        const found = parseJobcloudSearch(text, site);
+        // The board is now a single-page app: without its JSON-LD list a 200 page says "layout changed", not "0 offers".
+        if (!found.length && !/"ItemList"/.test(text)) error = "page layout changed (no job list in the HTML)";
+        jobs.push(...found);
         await sleep(800);
       }
       return { jobs, error: jobs.length ? undefined : error };
