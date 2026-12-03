@@ -102,9 +102,27 @@ const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCa
 /** `a` as a whole word in `l` (both folded): "uk" is not in "ukraine", "usa" not in "busan". */
 const word = (l: string, a: string) => new RegExp(`(^|[^a-z])${a.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^a-z]|$)`).test(l);
 
+const CA_PROV = new Set("ON QC BC AB NS NB MB SK PE NT NU YT".split(" "));
+const US_STATES = new Set("AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY".split(" "));
+
+/** "London, ON" is Canada and "Cambridge, MA" the US, whatever the city name says. A code that is also an ISO country in the list
+ *  ("Tunis, TN", "Berlin, DE") stays that country when the city before it is one of its own. */
+function regionTail(location: string): string | null {
+  const m = /,\s*([A-Z]{2})\s*(?:[,(;/]|$)/.exec(location);
+  if (!m) return null;
+  const t = m[1];
+  if (CA_PROV.has(t)) return "CA";
+  if (!US_STATES.has(t)) return null;
+  if (!COUNTRIES.some((c) => c.code === t)) return "US";
+  const head = countryOf(location.slice(0, m.index));
+  return head === t ? t : head ? "US" : null;
+}
+
 export function countryOf(location: string): string | null {
   const l = fold(location);
   if (!l.trim()) return null;
+  const tail = regionTail(location);
+  if (tail) return tail;
   for (const c of COUNTRIES) if (c.aliases.some((a) => word(l, a))) return c.code;
   for (const c of COUNTRIES) if (c.cities.some((a) => word(l, a))) return c.code;
   const remote = /\b(remote|teletravail|télétravail|a distance|anywhere|worldwide)\b/.test(l);

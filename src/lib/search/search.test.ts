@@ -276,3 +276,21 @@ test("a paused saved board keeps the catalog default of its kind off", () => {
   const p = planSearch({ keywords: [], countries: ["TN"], remote: "no", defaultKeywords: ["pfe"], enabledSources: [{ id: 9, kind: "keejob", label: "Keejob", handle: "", enabled: false }] });
   assert.ok(!p.runs.some((r) => r.kind === "keejob"), p.runs.map((r) => r.key).join(","));
 });
+
+test("filter: a place that resolves to a country that is not chosen is dropped, even when the alias lists miss it", () => {
+  const f = buildFilter({ keywords: ["développeur"], profile: { ...profile, target_types: [] }, places: { countries: ["CA"], remote: "yes" } });
+  const keep = (location: string, remote = false) => f.decide(job({ title: "Développeur Java", type: "emploi", location, remote })).keep;
+  assert.equal(keep("Toronto, ON, Canada"), true);
+  assert.equal(keep("Stuttgart, Germany"), false);
+  assert.equal(keep("Remote - United States", true), false);
+  assert.equal(keep("Remote", true), true);
+  assert.equal(keep("Berlin; Toronto, Canada"), true);
+});
+
+test("filter: an unreadable place only passes from a board of a chosen country", () => {
+  const f = buildFilter({ keywords: ["développeur"], profile: { ...profile, target_types: [] }, places: { countries: ["CA"], remote: "yes" } });
+  const keep = (location: string, source: string) => f.decide({ ...job({ title: "Développeur Java", type: "emploi", location }), source } as never).keep;
+  assert.equal(keep("NYC Soho", "hackernews"), false);
+  assert.equal(keep("", "rss"), false);
+  assert.equal(keep("Onsite/hybrid", "jobbank"), true);
+});

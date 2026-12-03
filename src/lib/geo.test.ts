@@ -39,3 +39,13 @@ test("country aliases match whole words only", () => {
   assert.equal(countryOf("Les Berges du Lac, Tunis"), "TN");
   assert.equal(countryOf("London, UK"), "GB");
 });
+
+test("countryOf: a province or state code after the city decides, an ISO code after its own city does not", () => {
+  assert.equal(countryOf("London, ON"), "CA");
+  assert.equal(countryOf("Cambridge, MA"), "US");
+  assert.equal(countryOf("Paris, TX"), "US");
+  assert.equal(countryOf("Halifax, NS, Canada"), "CA");
+  assert.equal(countryOf("Tunis, TN"), "TN");
+  assert.equal(countryOf("Berlin, DE"), "DE");
+  assert.equal(countryOf("Nowhereville, TN"), null);
+});

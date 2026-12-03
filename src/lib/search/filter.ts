@@ -5,6 +5,8 @@ import type { NewJob } from "../db";
 import type { JobType, Profile } from "../types";
 import { COUNTRIES, countryOf, REMOTE_CODE } from "../geo";
 import { tokenize } from "../recommend/similarity";
+import { CATALOG } from "../sources/catalog";
+import { COMPANY_KINDS } from "./plan";
 import { INTERN_WORDS } from "../sources/classify";
 import type { SearchPrefs } from "./prefs";
 
@@ -205,6 +207,7 @@ function foreignLanguage(text: string): "ja" | "de" | null {
 }
 
 // ---------- the filter ----------
+const BOARD_COUNTRY = new Map<string, string>(CATALOG.map((e) => [e.kind, e.country]));
 export interface FilterOptions {
   keywords: string[];
   profile: Pick<Profile, "target_roles" | "target_types">;
@@ -221,7 +224,7 @@ export interface FilterOptions {
 export interface JobFilter {
   positives: Positive[];
   types: JobType[];
-  decide: (job: Pick<NewJob, "title" | "company" | "description" | "location" | "remote" | "type" | "posted_at">) => Decision;
+  decide: (job: Pick<NewJob, "title" | "company" | "description" | "location" | "remote" | "type" | "posted_at"> & { source?: string }) => Decision;
 }
 
 const INTERN_TYPES: JobType[] = ["stage", "pfe", "alternance"];
@@ -302,8 +305,17 @@ export function buildFilter(o: FilterOptions): JobFilter {
     const hit = tried.find((x) => x.r.keep);
     const loc = hit?.r ?? tried[0].r;
     if (!loc.keep) return { keep: false, reasons: [`location:${loc.term ?? job.location}`] };
+    // The alias lists miss many cities ("Stuttgart", "Remote - USA"): any place that resolves to a country that is not chosen is out,
+    // unless another part of the location is a chosen country. Remote with no country stays in.
+    if (chosen.length) {
+      const codes = (parts.length > 1 ? parts : [job.location]).map((p) => countryOf(p));
+      if (!codes.some((c) => c && chosen.includes(c)) && codes.some((c) => c && c !== REMOTE_CODE)) return { keep: false, reasons: [`location:${job.location}`] };
+    }
     const code = countryOf(hit?.p ?? job.location);
     const isRemote = job.remote || code === REMOTE_CODE;
+    // A place nobody can read ("NYC Soho", "Onsite/hybrid", empty) is not proof of a chosen country: only a board of a chosen country
+    // vouches for it. Worldwide boards, HN and feeds do not; a company board you track is yours to keep.
+    if (chosen.length && !isRemote && !code && job.source && job.source !== "manual" && job.source !== "demo" && !(COMPANY_KINDS.has(job.source) && job.source !== "rss") && !chosen.includes(BOARD_COUNTRY.get(job.source) ?? "")) return { keep: false, reasons: [`location:${job.location || "unknown"}`] };
     if (o.places.remote === "only" && !isRemote) return { keep: false, reasons: ["remote"] };
     if (o.places.remote === "no" && isRemote && (!code || code === REMOTE_CODE)) return { keep: false, reasons: ["remote"] };
     if (code && code !== REMOTE_CODE && chosen.includes(code)) reasons.push(`place:${code}`);
