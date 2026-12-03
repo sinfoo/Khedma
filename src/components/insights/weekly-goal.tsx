@@ -21,7 +21,7 @@ export function WeeklyGoal({ target, done, streak }: { target: number; done: num
   const reached = done >= target;
 
   return (
-    <div className="flex shrink-0 items-center gap-5 rounded-[14px] border border-line bg-surface py-3 pl-3 pr-[18px]">
+    <div className="flex max-w-full shrink-0 items-center gap-5 rounded-[14px] border border-line bg-surface py-3 pl-3 pr-[18px]">
       <span
         role="progressbar"
         aria-label={m.goal}

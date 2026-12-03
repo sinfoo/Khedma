@@ -22,11 +22,11 @@ export function LandingNav({ t, theme, current }: { t: Dict; theme: Theme; curre
     "inline-flex min-h-10 items-center rounded-lg px-3 text-sm font-medium text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink aria-[current=page]:text-ink aria-[current=page]:bg-surface-2";
   return (
     <header className={`${s.night} sticky top-0 z-40 border-b border-line bg-[rgb(8_11_17/0.85)] backdrop-blur-md`}>
-      <div className="mx-auto flex h-16 max-w-6xl items-center gap-2 px-4 sm:px-6">
+      <div className="mx-auto flex h-16 max-w-6xl items-center gap-1 px-3 sm:gap-2 sm:px-6">
         <Link href="/" aria-label={L.home} className="shrink-0 rounded-md">
           <Wordmark />
         </Link>
-        <nav aria-label={L.label} className="ml-6 hidden md:block">
+        <nav aria-label={L.label} className="ml-6 hidden lg:block">
           <ul className="flex items-center gap-0.5">
             {links.map((l) => (
               <li key={l.href}>
@@ -37,17 +37,17 @@ export function LandingNav({ t, theme, current }: { t: Dict; theme: Theme; curre
             ))}
           </ul>
         </nav>
-        <div className="ml-auto flex items-center gap-0.5">
+        <div className="ml-auto flex items-center gap-0 sm:gap-0.5">
           <LangToggle />
           <ThemeToggle current={theme} />
-          <Link href="/app" className="btn btn-primary btn-sm ml-1.5">
+          <Link href="/app" className="btn btn-primary btn-sm sm:ml-1.5">
             {L.open}
             <span className="sr-only sm:not-sr-only">&nbsp;{L.openRest}</span>
           </Link>
         </div>
       </div>
       {/* Small screens: the section links scroll horizontally in their own strip. */}
-      <nav aria-label={L.label} className="overflow-x-auto border-t border-line md:hidden">
+      <nav aria-label={L.label} className="overflow-x-auto border-t border-line lg:hidden">
         <ul className="flex w-max items-center gap-0.5 px-2 py-1">
           {links.map((l) => (
             <li key={l.href}>
