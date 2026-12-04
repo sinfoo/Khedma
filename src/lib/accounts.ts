@@ -57,6 +57,19 @@ export function tenant(): string {
   return id;
 }
 
+const states = ((globalThis as { __khedmaUserState?: Map<string, object> }).__khedmaUserState ??= new Map());
+
+/**
+ * In-memory state of one feature area (a running scan, its log...) for whoever is asking. One server answers many
+ * users online, so such state must never be process-wide. ponytail: never evicted; one small object per user and area.
+ */
+export function userState<T extends object>(area: string): Partial<T> {
+  const k = `${tenant()}:${area}`;
+  let s = states.get(k);
+  if (!s) states.set(k, (s = {}));
+  return s as Partial<T>;
+}
+
 /**
  * Count an attempt of `kind` from `ip` and say whether it stays within `max` per `windowMs`. Online only.
  * ponytail: rows are pruned per IP on each attempt, never globally; add a daily cleanup if the table grows.

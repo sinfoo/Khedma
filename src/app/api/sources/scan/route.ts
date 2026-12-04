@@ -1,3 +1,4 @@
+import { userState } from "@/lib/accounts";
 import { revalidatePath } from "next/cache";
 import { autoScanDue, runScan, scanBusy, type ScanEvent } from "@/lib/repo/sources";
 import { isSameOrigin } from "@/lib/sources/http";
@@ -5,7 +6,7 @@ import { JOB_TYPES, type JobType } from "@/lib/types";
 
 /**
  * The running scan's events, kept so a page that comes back (navigation, reload) can reattach with GET.
- * Lives on globalThis so dev reloads of this module keep it. One scan at a time, so one log.
+ * Kept per user (userState) so dev reloads of this module keep it. One scan at a time per user, so one log.
  */
 interface Live {
   lines: string[];
@@ -14,9 +15,9 @@ interface Live {
   startedAt: number;
   finishedAt?: number;
 }
-// `__khedmaScanLast`: the log of the scan that ended last (one log, replaced each time), for the page that started
+// `last`: the log of the scan that ended last (one log, replaced each time), for the page that started
 // it and comes back after it ended.
-const g = globalThis as { __khedmaScanLive?: Live | null; __khedmaScanLast?: Live };
+const mem = () => userState<{ live: Live | null; last: Live }>("scan-log");
 const NDJSON = { "content-type": "application/x-ndjson; charset=utf-8", "cache-control": "no-store" };
 /** The scan's clock travels with the stream, so a page that attaches late shows the real elapsed time. */
 const stream = (live: Live) =>
@@ -48,10 +49,11 @@ export async function POST(req: Request) {
   const includeSenior = body.includeSenior === true;
   const keys = strs(body.keys, 60, 300);
   if (trigger === "auto" && !autoScanDue()) return new Response(null, { status: 204 });
-  if (scanBusy() || g.__khedmaScanLive) return Response.json({ error: "A scan is already running" }, { status: 409 });
+  const m = mem();
+  if (scanBusy() || m.live) return Response.json({ error: "A scan is already running" }, { status: 409 });
 
   const live: Live = { lines: [], subs: new Set(), stop: new AbortController(), startedAt: Date.now() };
-  g.__khedmaScanLive = live;
+  m.live = live;
   const send = (e: ScanEvent | { type: "error"; error: string }) => {
     const line = `${JSON.stringify(e)}\n`;
     live.lines.push(line);
@@ -78,8 +80,8 @@ export async function POST(req: Request) {
       send({ type: "error", error: (e as Error).message });
     } finally {
       live.finishedAt = Date.now();
-      g.__khedmaScanLast = live;
-      g.__khedmaScanLive = null;
+      m.last = live;
+      m.live = null;
       for (const s of live.subs) s(null);
     }
   })();
@@ -93,11 +95,11 @@ export async function POST(req: Request) {
  * started a scan, left, and came back after it ended).
  */
 export function GET(req: Request) {
-  const live = g.__khedmaScanLive;
+  const live = mem().live;
   const q = new URL(req.url).searchParams;
   if (q.has("status")) return Response.json({ running: !!live }, { headers: { "cache-control": "no-store" } });
   if (live) return stream(live);
-  const last = g.__khedmaScanLast;
+  const last = mem().last;
   const since = Number(q.get("since"));
   return last && q.has("since") && Number.isFinite(since) && last.startedAt >= since ? stream(last) : new Response(null, { status: 204 });
 }
@@ -105,7 +107,7 @@ export function GET(req: Request) {
 /** Stop the running scan (the Stop button). It still records what it found so far. */
 export function DELETE(req: Request) {
   if (!isSameOrigin(req)) return Response.json({ error: "Cross-origin request refused" }, { status: 403 });
-  g.__khedmaScanLive?.stop.abort();
+  mem().live?.stop.abort();
   return new Response(null, { status: 204 });
 }
 
@@ -123,7 +125,7 @@ function follow(live: Live): ReadableStream<Uint8Array> {
         }
       };
       for (const l of live.lines) controller.enqueue(enc.encode(l));
-      if (g.__khedmaScanLive !== live) controller.close();
+      if (live.finishedAt) controller.close();
       else live.subs.add(sub);
     },
     cancel() {

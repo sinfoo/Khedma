@@ -1,4 +1,5 @@
 // Course catalog in the local database: one refresh per source and week, then searched offline. Server only.
+import { userState } from "@/lib/accounts";
 import { db, kvGet, kvSet, migrate } from "../db";
 import { COURSE_SOURCES } from "./sources";
 import { courseHaystack, searchWords, wordPattern, type CertKind, type Course, type FieldKey, type NewCourse, type PriceKind } from "./model";
@@ -90,15 +91,13 @@ export interface RefreshState {
   running: boolean;
 }
 const STATE_KEY = "learn:refresh";
-declare global {
-  var __khedmaLearnRefresh: Promise<void> | undefined;
-}
+const mem = () => userState<{ refresh: Promise<void> }>("learn");
 
 export function refreshState(): RefreshState {
   const all = kvGet<RefreshState["sources"]>(STATE_KEY, {});
   // Only the sources read today (a source dropped later, like Coursera's API, leaves no stale line).
   const sources = Object.fromEntries(Object.entries(all).filter(([k]) => k in COURSE_SOURCES));
-  return { sources, running: !!globalThis.__khedmaLearnRefresh };
+  return { sources, running: !!mem().refresh };
 }
 
 // Coupons expire within days: their feed is read twice a day; catalogs weekly.
@@ -123,9 +122,10 @@ export function staleSources(now = Date.now()): string[] {
  * keeps its previous catalog and records the error.
  */
 export function refreshCatalog(only?: string[]): Promise<void> {
-  if (globalThis.__khedmaLearnRefresh) return globalThis.__khedmaLearnRefresh;
+  const m = mem();
+  if (m.refresh) return m.refresh;
   const list = (only ?? staleSources()).filter((k) => k in COURSE_SOURCES);
-  globalThis.__khedmaLearnRefresh = (async () => {
+  m.refresh = (async () => {
     for (const key of list) {
       const { courses, error } = await COURSE_SOURCES[key]().catch((e: Error) => ({ courses: [], error: e.message }));
       const state = kvGet<RefreshState["sources"]>(STATE_KEY, {});
@@ -134,9 +134,9 @@ export function refreshCatalog(only?: string[]): Promise<void> {
       kvSet(STATE_KEY, state);
     }
   })().finally(() => {
-    globalThis.__khedmaLearnRefresh = undefined;
+    m.refresh = undefined;
   });
-  return globalThis.__khedmaLearnRefresh;
+  return m.refresh;
 }
 
 export interface CourseQuery {

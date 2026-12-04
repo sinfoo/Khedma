@@ -1,5 +1,6 @@
 // Sources area data access: per-source scan config, scan runs history, auto-scan setting
 // and the scan orchestrator shared by the streaming route and the server actions.
+import { userState } from "@/lib/accounts";
 import { getProfileExtra } from "../cv/profile-extra";
 import { autoArchive, db, getProfile, kvGet, kvSet, listJobs, migrate, upsertJob, type NewJob } from "../db";
 import { JOB_TYPES, type JobType, type Profile } from "../types";
@@ -51,8 +52,8 @@ function ensure() {
      CREATE INDEX IF NOT EXISTS scan_runs_started ON scan_runs(started_at DESC);`,
   );
   // A run left unfinished by a stopped or crashed server would read as "running" forever: close it, once per process.
-  if (!globalThis.__khedmaStuckRunsClosed && !scanBusy()) {
-    globalThis.__khedmaStuckRunsClosed = true;
+  if (!mem().stuckClosed && !scanBusy()) {
+    mem().stuckClosed = true;
     closeStuckRuns();
   }
 }
@@ -459,15 +460,11 @@ interface LastDrops {
   filterFor: (w: Widen) => (j: NewJob) => { keep: boolean };
 }
 
-declare global {
-  var __khedmaScanBusy: boolean | undefined;
-  var __khedmaStuckRunsClosed: boolean | undefined;
   // ponytail: the last scan's refused offers live in memory only (a few MB); a server restart forgets them and the
   // widen buttons then ask for a new scan. Persist them if widening after a restart matters.
-  var __khedmaLastDrops: LastDrops | undefined;
-}
+const mem = () => userState<{ busy: boolean; stuckClosed: boolean; lastDrops: LastDrops }>("scan");
 
-export const scanBusy = () => !!globalThis.__khedmaScanBusy;
+export const scanBusy = () => !!mem().busy;
 
 const LIVENESS_TOP = 20;
 const WIDEN_HOURS = 60 * 24;
@@ -503,7 +500,7 @@ function widenCounts(last: LastDrops, known: KnownIndex): WidenCounts {
 
 /** Re-runs only the filter step of the last scan, loosened one way; stores and returns the offers it now keeps. */
 export function widenLastScan(w: Widen): FoundJob[] | null {
-  const last = globalThis.__khedmaLastDrops;
+  const last = mem().lastDrops;
   if (!last || scanBusy()) return null;
   const known = knownIndex();
   const ctx = { rank: { ...last.rank, seen: known.seen }, known, applied: last.applied };
@@ -556,8 +553,8 @@ async function scanTiered(run: PlanRun, profile: Profile, tiers: Tiers, opts: Om
  * scan_runs row. Returns null when another scan is running.
  */
 export async function runScan(opts: ScanRequest = {}): Promise<ScanRun | null> {
-  if (globalThis.__khedmaScanBusy) return null;
-  globalThis.__khedmaScanBusy = true;
+  if (mem().busy) return null;
+  mem().busy = true;
   try {
     ensure();
     const emit = opts.onEvent ?? (() => {});
@@ -591,7 +588,7 @@ export async function runScan(opts: ScanRequest = {}): Promise<ScanRun | null> {
     const filterOpts: FilterOptions = { keywords, profile: { ...profile, target_roles: roles }, places, types: opts.types, extraNegatives: opts.negatives, includeSenior: opts.includeSenior, prefs };
     const filter = buildFilter(filterOpts);
     // Refused offers are kept for the widen buttons; a retry adds to the scan it retries.
-    const drops: LastDrops["drops"] = opts.keys?.length && globalThis.__khedmaLastDrops ? globalThis.__khedmaLastDrops.drops : new Map();
+    const drops: LastDrops["drops"] = (opts.keys?.length && mem().lastDrops?.drops) || new Map();
     const decide = (j: NewJob) => {
       const d = filter.decide(j);
       if (d.keep) drops.delete(j.url);
@@ -692,11 +689,11 @@ export async function runScan(opts: ScanRequest = {}): Promise<ScanRun | null> {
     const loosen = (w: Widen): FilterOptions =>
       w === "type" ? { ...filterOpts, types: [...JOB_TYPES] } : { ...filterOpts, prefs: { ...prefs, hoursOld: (prefs.hoursOld && Math.max(prefs.hoursOld, WIDEN_HOURS)) as SearchPrefs["hoursOld"] } };
     const last: LastDrops = { runId, drops, rank, applied, filterFor: (w) => buildFilter(loosen(w)).decide };
-    globalThis.__khedmaLastDrops = last;
+    mem().lastDrops = last;
     emit({ type: "done", run_id: runId, added: sum("added"), errors, duplicates, updated: detail.reduce((a, d) => a + (d.updated ?? 0), 0), dropped, closed: closed.length, jobs: best, widen: widenCounts(last, known) });
     return listRuns(1)[0];
   } finally {
-    globalThis.__khedmaScanBusy = false;
+    mem().busy = false;
     // A scan that threw half-way would read as "running" until the next restart: no scan runs now, so close it.
     try {
       closeStuckRuns();

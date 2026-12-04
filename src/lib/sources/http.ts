@@ -1,4 +1,5 @@
 // Shared fetch wrapper: 10s timeout, app User-Agent, one retry on a busy answer, a short cache inside scans. Never throws.
+import { HOSTED } from "@/lib/hosted";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { lookup } from "node:dns/promises";
 
@@ -243,7 +244,8 @@ export function isLoopbackHost(host: string | null): boolean {
  * origin must not be able to trigger scans or overwrite the database from the browser.
  */
 export function isSameOrigin(req: Request): boolean {
-  if (!isLoopbackHost(req.headers.get("host"))) return false;
+  // Online the Host is public; the account check in db() and the same-origin check below do the work.
+  if (!HOSTED && !isLoopbackHost(req.headers.get("host"))) return false;
   const site = req.headers.get("sec-fetch-site");
   if (site && site !== "same-origin" && site !== "none") return false;
   const origin = req.headers.get("origin");

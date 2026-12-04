@@ -1,6 +1,7 @@
 // Scholarships in the local database: live calls read from feeds, the student's tracking, and the feed scan. Server only.
 // A stored call is a title, a date, the feed's tags, the extracted facts and the link to its source. The article text
 // of a feed item is never stored: several publishers forbid republishing it.
+import { userState } from "@/lib/accounts";
 import { db, kvGet, kvSet, migrate } from "../db";
 import { getText, mapLimit } from "../sources/http";
 import { parseFeed, toCalls, type NewCall } from "./calls";
@@ -270,8 +271,8 @@ const ACCEPT = { rss: "application/rss+xml, application/atom+xml, application/xm
 
 export const scanState = (): ScanState => kvGet<ScanState>(SCAN_KEY, { at: null, feeds: {} });
 
-const g = globalThis as { __khedmaBoursesScan?: boolean };
-export const scanRunning = () => !!g.__khedmaBoursesScan;
+const mem = () => userState<{ scanning: boolean }>("bourses");
+export const scanRunning = () => !!mem().scanning;
 
 /**
  * Read every feed (three at a time), store the scholarship calls and report per feed. A feed that fails keeps its
@@ -284,8 +285,8 @@ export async function scanFeeds(opts: {
   fetcher?: (feed: Feed) => Promise<{ text: string; error?: string }>;
   now?: () => Date;
 } = {}): Promise<ScanState | null> {
-  if (g.__khedmaBoursesScan) return null;
-  g.__khedmaBoursesScan = true;
+  if (mem().scanning) return null;
+  mem().scanning = true;
   try {
     ensureBoursesSchema();
     const feeds = opts.feeds ?? FEEDS;
@@ -340,7 +341,7 @@ export async function scanFeeds(opts: {
     emit({ type: "done", at, added: sum("added"), updated: sum("updated"), unchanged: sum("unchanged"), closed, failed: Object.values(results).filter((r) => r.state === "error").length });
     return state;
   } finally {
-    g.__khedmaBoursesScan = false;
+    mem().scanning = false;
   }
 }
 
