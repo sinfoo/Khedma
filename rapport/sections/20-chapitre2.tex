@@ -28,7 +28,7 @@ Le seul acteur du système est l'étudiant. Khedma ne comporte ni compte, ni rô
 \draw (act) to[bend right=6] (g);
 \end{tikzpicture}
 \caption{Diagramme de cas d'utilisation de Khedma}\label{fig:usecase}
-\source{réalisé par l'auteur}
+\source{réalisé par les auteurs}
 \end{figure}
 
 \subsection{Besoins fonctionnels}
@@ -53,7 +53,7 @@ Alternatives & Une source échoue : le scan continue et la signale. L'étudiant 
 Postcondition & Les nouvelles offres sont classées et consultables ; le compte rendu par source est gardé.\\
 \bottomrule
 \end{tabularx}
-\source{réalisé par l'auteur}
+\source{réalisé par les auteurs}
 \end{table}
 
 \begin{figure}[H]
@@ -72,7 +72,7 @@ Postcondition & Les nouvelles offres sont classées et consultables ; le compte 
 \draw[<-] (0,-5.0)--node[above,font=\scriptsize]{sélection et raisons}(1,-5.0);
 \end{tikzpicture}
 \caption{Diagramme de séquence d'un scan}\label{fig:seq}
-\source{réalisé par l'auteur}
+\source{réalisé par les auteurs}
 \end{figure}
 
 \subsection{Besoins non fonctionnels}
@@ -94,7 +94,7 @@ Accessibilité & Contrôle automatique des pages avec axe dans les tests de bout
 Portabilité & Un seul prérequis : Node.js 22.13 ou plus récent.\\
 \bottomrule
 \end{tabularx}
-\source{analyse de l'auteur d'après~\cite{iso25010}}
+\source{analyse des auteurs d'après~\cite{iso25010}}
 \end{table}
 
 \section{Architecture et choix techniques}
@@ -110,7 +110,7 @@ Khedma est une application Next.js unique. Les pages et les composants s'exécut
 \node[box,right=of ui,minimum width=3.4cm] (api) {Serveur Next.js\\(actions, routes API)};
 \node[box,right=of api,minimum width=3.0cm] (db) {Base SQLite\\\code{data/khedma.db}};
 \node[box,below=of api,minimum width=3.4cm] (core) {Cœur métier\\filtre, score, CV, export};
-\node[box,below=of ui,minimum width=3.2cm] (src) {Connecteurs\\47 sources};
+\node[box,below=of ui,minimum width=3.2cm] (src) {Connecteurs\\51 sources};
 \node[box,below=of db,minimum width=3.0cm,dashed] (ia) {Moteur d'IA\\(facultatif)};
 \draw[<->] (ui)--(api);\draw[<->] (api)--(db);\draw[<->] (api)--(core);
 \draw[<->] (core)--(src);\draw[<->,dashed] (core)--(ia);
@@ -118,7 +118,7 @@ Khedma est une application Next.js unique. Les pages et les composants s'exécut
 \node[font=\scriptsize,below=0.1cm of ia] {clé facultative, sinon heuristique};
 \end{tikzpicture}
 \caption{Architecture en couches de Khedma}\label{fig:archi}
-\source{réalisé par l'auteur}
+\source{réalisé par les auteurs}
 \end{figure}
 
 \subsection{Technologies retenues}
@@ -165,7 +165,7 @@ La base compte 27 tables, sans la table des migrations, regroupées en quelques 
 \draw[dashed] (prof)-- node[left,font=\scriptsize]{lu par} (jobs);
 \end{tikzpicture}
 \caption{Extrait du modèle de données (relations principales)}\label{fig:er}
-\source{réalisé par l'auteur d'après le schéma de la base}
+\source{réalisé par les auteurs d'après le schéma de la base}
 \end{figure}
 
 Les migrations sont numérotées et appliquées au démarrage par une fonction unique, ce qui permet de faire évoluer le schéma sans perdre les données d'une version à l'autre. Une table de clés et de valeurs (\code{kv}) conserve les préférences et les empreintes de calcul, par exemple celle qui indique que les scores hors ligne doivent être recalculés.

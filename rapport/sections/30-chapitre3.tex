@@ -7,7 +7,7 @@ Ce chapitre décrit comment Khedma fonctionne de bout en bout. Nous suivons le t
 Un scan regroupe les sources actives et traite six groupes au plus en parallèle. Un connecteur est un petit module qui sait interroger une source (page de résultats, flux RSS ou interface d'ATS) et renvoie des offres dans un format commun. Nous en avons écrit un par source ou par famille de sources, et un ensemble de tests les vérifie sur des réponses enregistrées.
 
 \subsection{Familles de sources}
-Le catalogue réunit 47 sources actives, réparties en familles. Le tableau~\ref{tab:sources} les décrit. Les clés d'interface de quelques agrégateurs sont facultatives : tant qu'elles manquent, le catalogue affiche les noms concernés au lieu d'échouer en silence.
+Le catalogue réunit 51 sources actives, réparties en familles. Le tableau~\ref{tab:sources} les décrit. Les clés d'interface de quelques agrégateurs sont facultatives : tant qu'elles manquent, le catalogue affiche les noms concernés au lieu d'échouer en silence.
 
 \begin{table}[H]
 \centering
@@ -31,6 +31,9 @@ Import manuel & Sites protégés ou à connexion & Signet d'import, adresse coll
 \subsection{Une collecte polie et robuste}
 Toutes les requêtes passent par une fonction unique. Elle limite chaque requête à 10~s, annonce un agent utilisateur propre à Khedma, retente une fois après une réponse « occupé » et ne lève jamais d'exception : une source en panne rend une liste vide et un message. Pendant un scan, les réponses sont gardées en mémoire pendant 10 minutes, puis revalidées avec les en-têtes \code{ETag} et \code{Last-Modified} du serveur, si bien qu'une page inchangée ne coûte rien à la source. Quand le \code{robots.txt} d'un site impose un délai, le scan attend ce délai entre deux fiches. Il ouvre au plus 20 fiches détaillées par scan.
 
+
+etenir{Une collecte légitime ne se contente pas de « marcher » : limiter le débit, réutiliser les réponses grâce à \code{ETag} et respecter \code{robots.txt} protège les sites consultés et rend l'outil durable. C'est aussi pourquoi Khedma ne contourne jamais une protection.}
+
 \subsection{Un scan en quatre étapes visibles}
 Le serveur renvoie l'avancement au fil de l'eau, une ligne JSON par événement (format NDJSON, \emph{Newline-Delimited JSON}~\cite{ndjson}), ce qui permet d'afficher chaque source dès qu'elle répond et de proposer un bouton d'arrêt. La page de scan (figure~\ref{fig:sources}) montre les mots-clés tirés du CV, les pays, le type de contrat et le radar des sources. L'interface regroupe ces événements en quatre étapes : préparer la recherche à partir du CV, chercher dans les sources, nettoyer les résultats, puis classer. La figure~\ref{fig:scan} montre l'enchaînement. Cette présentation en étapes complète le radar des sources, qui montrait l'activité de chaque source mais pas la logique d'ensemble d'un scan de une à deux minutes.
 
@@ -38,20 +41,20 @@ Le serveur renvoie l'avancement au fil de l'eau, une ligne JSON par événement 
 \centering
 \includegraphics[width=0.92\linewidth]{figures/shot-sources.png}
 \caption{Page de scan : mots-clés tirés du CV, pays, contrat et radar des sources}\label{fig:sources}
-\source{capture d'écran de Khedma, réalisée par l'auteur}
+\source{capture d'écran de Khedma, réalisée par les auteurs}
 \end{figure}
 
 \begin{figure}[H]
 \centering
 \begin{tikzpicture}[font=\small,st/.style={draw,rounded corners=3pt,minimum width=2.7cm,minimum height=1.1cm,align=center},>={Stealth}]
 \node[st] (p) {1. Préparer\\mots-clés du CV};
-\node[st,right=0.7cm of p] (s) {2. Chercher\\47 sources};
+\node[st,right=0.7cm of p] (s) {2. Chercher\\51 sources};
 \node[st,right=0.7cm of s] (c) {3. Nettoyer\\doublons, fermées};
 \node[st,right=0.7cm of c] (r) {4. Classer\\score et raisons};
 \draw[->] (p)--(s);\draw[->] (s)--(c);\draw[->] (c)--(r);
 \end{tikzpicture}
 \caption{Les quatre étapes d'un scan}\label{fig:scan}
-\source{réalisé par l'auteur}
+\source{réalisé par les auteurs}
 \end{figure}
 
 \section{Filtrage, doublons et confiance}
@@ -59,6 +62,10 @@ Les offres brutes passent par trois contrôles avant d'entrer dans la base. Cett
 
 \subsection{Filtre sur le titre, le niveau et le lieu}
 Un filtre applique des listes de mots à retenir et à écarter sur le titre, le niveau (stage, junior, senior), le lieu et la langue. Chaque décision garde ses raisons sous forme de codes (par exemple \code{senior:word:senior}), que l'interface traduit en phrase : l'étudiant voit pourquoi une offre a été écartée. Les titres sont comparés après repli des accents et regroupement de synonymes, de sorte que « développeur », « software engineer » et « dev » désignent le même rôle.
+
+Le choix des pays est la partie la plus délicate du filtre, parce qu'un lieu est un texte libre. Notre première version comparait le lieu à des listes de villes et de noms de pays. Un audit (section~\ref{sec:audit}) a montré des fuites : « London, ON » était lu comme une ville britannique alors qu'il s'agit de l'Ontario, « Cambridge, MA » du Massachusetts était lu comme anglais, et une offre au lieu illisible (« NYC Soho », ou un lieu vide) passait faute de preuve contraire. Nous lisons maintenant le code de province ou d'État placé après la ville ; un code qui est aussi celui d'un pays de la liste (« Tunis, TN ») reste ce pays quand la ville lui appartient. Une offre au lieu illisible n'est conservée que si elle provient d'une source du pays choisi : un flux mondial ou un forum d'annonces ne peut pas en répondre.
+
+\retenir{Un filtre géographique ne peut pas s'appuyer sur des listes de villes seules. Le texte libre est ambigu (une même ville existe dans plusieurs pays), et un lieu illisible doit être refusé par défaut, sauf si la source elle-même prouve le pays.}
 
 \subsection{Doublons et offres fermées}
 Deux annonces sont des doublons si l'entreprise et le titre coïncident après suppression des accents, de la casse, des mentions « (H/F) », de la ponctuation, des formes juridiques (SARL, GmbH, etc.) et d'une date de republication en fin de titre. La clé obtenue est conservée avec toutes les adresses où l'offre a été vue. Pour les offres fermées, Khedma interroge la source ou la page elle-même et archive l'annonce quand le poste a disparu.
@@ -84,7 +91,7 @@ Consigne adressée à une IA dans le texte de l'annonce & $-15$\\
 Adresse de contact sur une messagerie grand public & $-10$\\
 \bottomrule
 \end{tabularx}
-\source{règles du module de confiance de Khedma, réalisé par l'auteur}
+\source{règles du module de confiance de Khedma, réalisé par les auteurs}
 \end{table}
 
 Un score d'au moins 90 donne le niveau « élevé », entre 60 et 89 le niveau « prudence », et en dessous le niveau « douteux ». Nous avons corrigé un cas limite en cours de route : une offre saisie à la main n'a par nature ni adresse de candidature ni date, et elle tombait à tort dans « douteux ». Elle reste désormais au pire en « prudence », ce que vérifie un test.
@@ -140,7 +147,7 @@ Un coach propose des questions en français et en anglais, des entretiens simul�
 Nous avons validé le système par des tests automatiques, par l'usage sur un profil de démonstration et par un contrôle des sources.
 
 \subsection{Tests automatiques}
-La suite de tests unitaires compte 414 tests répartis dans 76 fichiers ; ils passent tous (commande \code{npm test}). Ils couvrent le filtrage, le score, les connecteurs sur réponses enregistrées, la génération et l'export des documents. Le tableau~\ref{tab:tests} les répartit par domaine.
+La suite de tests unitaires compte 419 tests répartis dans 77 fichiers ; ils passent tous (commande \code{npm test}). Ils couvrent le filtrage, le score, les connecteurs sur réponses enregistrées, la génération et l'export des documents. Le tableau~\ref{tab:tests} les répartit par domaine.
 
 \begin{table}[H]
 \centering
@@ -153,31 +160,36 @@ Domaine & Fichiers & Domaine & Fichiers\\
 Connecteurs de sources & 13 & Moteur d'IA et règles & 8\\
 Cœur (filtre, score, géographie) & 12 & Recherche et mots-clés & 4\\
 Accès aux données & 9 & Candidatures & 4\\
-CV (import, export, contrôles) & 8 & Autres (coach, rapports, entreprises\ldots) & 18\\
+CV (import, export, contrôles) & 8 & Autres (coach, rapports, entreprises\ldots) & 19\\
 \bottomrule
 \end{tabular}
 \source{arborescence du dépôt, d'après \code{find src -name "*.test.ts"}}
-\end{table} Seize scénarios de bout en bout, exécutés avec Playwright~\cite{playwright} sur une base jetable, vérifient les parcours principaux et contrôlent l'accessibilité des pages avec axe. L'un d'eux, la lecture d'un CV scanné, échouait ; nous avons trouvé que le test refusait sans le savoir la confirmation de remplacement du CV existant, et nous l'avons corrigé.
+\end{table} Dix-sept scénarios de bout en bout, exécutés avec Playwright~\cite{playwright} sur une base jetable, vérifient les parcours principaux et contrôlent l'accessibilité des pages avec axe. L'un d'eux, la lecture d'un CV scanné, échouait ; nous avons trouvé que le test refusait sans le savoir la confirmation de remplacement du CV existant, et nous l'avons corrigé.
 
 \subsection{Résultats sur le profil de démonstration}
-À la date de rédaction, la base contient 1\,602 offres, dont 201 évaluées. La figure~\ref{fig:offres} montre la liste classée, avec le score, la mention « estimation » quand il vient du calcul hors ligne, et le bouton pour postuler. Le tableau de suivi de la figure~\ref{fig:pipeline} compte 13 candidatures actives. Ces chiffres viennent d'un profil de démonstration et non d'un panel d'utilisateurs : ils montrent que le système fonctionne, pas qu'il améliore la recherche d'emploi.
+À la date de rédaction, la base contient 1\,960 offres, dont 201 évaluées. La figure~\ref{fig:offres} montre la liste classée, avec le score, la mention « estimation » quand il vient du calcul hors ligne, et le bouton pour postuler. Le tableau de suivi de la figure~\ref{fig:pipeline} compte 13 candidatures actives. Ces chiffres viennent d'un profil de démonstration et non d'un panel d'utilisateurs : ils montrent que le système fonctionne, pas qu'il améliore la recherche d'emploi.
 
 \begin{figure}[H]
 \centering
 \includegraphics[width=0.92\linewidth]{figures/shot-offres.png}
 \caption{Liste des offres classées par score d'adéquation}\label{fig:offres}
-\source{capture d'écran de Khedma, réalisée par l'auteur}
+\source{capture d'écran de Khedma, réalisée par les auteurs}
 \end{figure}
 
 \begin{figure}[H]
 \centering
 \includegraphics[width=0.92\linewidth]{figures/shot-pipeline.png}
 \caption{Tableau de suivi des candidatures}\label{fig:pipeline}
-\source{capture d'écran de Khedma, réalisée par l'auteur}
+\source{capture d'écran de Khedma, réalisée par les auteurs}
 \end{figure}
 
+\subsection{Audit de qualité}\label{sec:audit}
+Avant de figer le rapport, nous avons soumis l'application à un audit en quatre angles, lancé par des agents spécialisés qui ne modifient pas le code : parcours et aspect visuel (246 captures sur trois largeurs d'écran et deux thèmes), fonctionnement et sécurité des interfaces, accessibilité et animations (160 passages d'un vérificateur automatique), puis analyse du dépôt et de la couverture des tests. L'audit n'a trouvé ni perte de données, ni faille d'accès à distance, ni erreur serveur ; il a relevé sept défauts importants, une trentaine de défauts mineurs et des suggestions. Nous avons corrigé les sept premiers : texte illisible dans l'aperçu du CV en thème sombre, défilement horizontal des pages publiques à 768~px, bouton de recherche sans nom accessible sur téléphone, pays mal lus par le filtre, sauvegarde qui pouvait perdre des lignes en silence, jeton de l'extension exporté dans la sauvegarde, et sources suisses muettes quand le site change.
+
+\retenir{Les tests unitaires vérifient ce que l'on a pensé à tester ; un audit par angles indépendants trouve ce que l'on n'a pas pensé à regarder. Nous avons gardé chaque défaut corrigé sous forme de test pour qu'il ne revienne pas.}
+
 \subsection{Limites constatées}
-Nous recensons les limites suivantes. Lors du dernier contrôle des sources (\code{npm run check:sources}), six connecteurs échouaient : \code{jobsch}, \code{jobup}, \code{personio}, \code{bamboohr}, \code{join} et \code{studysmarter}, soit parce que le site a changé, soit parce qu'il bloque les accès automatiques, ce que nous ne contournons pas. Le classement n'a pas été mesuré sur un jeu d'offres annotées par des étudiants ; ses poids restent donc des hypothèses. L'évaluation par un modèle en ligne n'a servi que sur peu d'offres \todo{nombre exact et raison : crédit, choix}. Enfin, l'application est monoposte et n'a pas été testée avec d'autres utilisateurs \todo{retours d'essai éventuels}.
+Nous recensons les limites suivantes. Lors du dernier contrôle des sources (\code{npm run check:sources}), six connecteurs échouaient : \code{jobsch}, \code{jobup}, \code{personio}, \code{bamboohr}, \code{join} et \code{studysmarter}, soit parce que le site a changé, soit parce qu'il bloque les accès automatiques, ce que nous ne contournons pas. Pour les deux sites suisses, l'application annonce désormais « mise en page changée » au lieu d'un silencieux « 0 offre ». Le classement n'a pas été mesuré sur un jeu d'offres annotées par des étudiants ; ses poids restent donc des hypothèses. L'évaluation par un modèle en ligne n'a pas été mesurée à grande échelle : l'application fonctionne sans clé, et les chiffres de ce rapport viennent du calcul hors ligne. Enfin, l'application est monoposte ; quelques camarades l'ont essayée et nous ont donné leur avis, mais elle n'a pas fait l'objet d'une étude d'usage systématique.
 
 \section*{Conclusion}
 \addcontentsline{toc}{section}{Conclusion}

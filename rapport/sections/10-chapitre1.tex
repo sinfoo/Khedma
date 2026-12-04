@@ -7,7 +7,7 @@ Ce chapitre situe le projet. Nous décrivons d'abord comment un étudiant cherch
 Cette section décrit le parcours de recherche d'un stage, en relevant les points où l'étudiant perd du temps ou de l'information, puis en tire une problématique.
 
 \subsection{Une recherche dispersée et répétitive}
-Un étudiant qui vise la Tunisie consulte des sites comme Keejob~\cite{keejob}, Tanitjobs~\cite{tanitjobs} ou Emploitic~\cite{emploitic}. S'il vise l'étranger, il ajoute les sites nationaux de chaque pays et les pages « carrières » des entreprises. Ces pages reposent souvent sur un logiciel de suivi des candidatures (\emph{Applicant Tracking System}, ATS) comme Greenhouse, qui expose les postes de chaque entreprise par une interface publique~\cite{greenhouse}. Dans notre catalogue, 47 sources étaient actives à la fin du développement, et aucune ne publie les offres de toutes les autres.
+Un étudiant qui vise la Tunisie consulte des sites comme Keejob~\cite{keejob}, Tanitjobs~\cite{tanitjobs} ou Emploitic~\cite{emploitic}. S'il vise l'étranger, il ajoute les sites nationaux de chaque pays et les pages « carrières » des entreprises. Ces pages reposent souvent sur un logiciel de suivi des candidatures (\emph{Applicant Tracking System}, ATS) comme Greenhouse, qui expose les postes de chaque entreprise par une interface publique~\cite{greenhouse}. Dans notre catalogue, 51 sources sont actives à la fin du développement, et aucune ne publie les offres de toutes les autres.
 
 La recherche se répète chaque semaine avec les mêmes mots-clés, et le résultat se mélange : doublons entre sites, annonces fermées, intitulés ambigus. Nous avons relevé un cas typique pendant les tests. Avec un CV d'informatique et d'intelligence artificielle, la première version du classement plaçait en tête un stage « Electrical R\&D Engineer ». Le mot « engineer » suffisait à valider le titre, et ni le domaine ni les compétences n'entraient en jeu. Nous reviendrons sur ce défaut et sa correction au chapitre~3.
 
@@ -57,7 +57,7 @@ Données gardées sur l'appareil & non & oui & variable & oui\\
 Fonctionne sans IA externe & oui & oui & variable & oui\\
 \bottomrule
 \end{tabularx}
-\source{analyse de l'auteur d'après les sites et dépôts cités~\cite{keejob,tanitjobs,emploitic,jobspy}}
+\source{analyse des auteurs d'après les sites et dépôts cités~\cite{keejob,tanitjobs,emploitic,jobspy}}
 \end{table}
 
 Le tableau~\ref{tab:existant} montre qu'aucune famille ne couvre l'ensemble du parcours. Khedma ne remplace pas les sites d'emploi : il lit leurs pages publiques, comme un lecteur patient, et ajoute le tri et le suivi qui manquent.
@@ -66,12 +66,14 @@ Le tableau~\ref{tab:existant} montre qu'aucune famille ne couvre l'ensemble du p
 Cette section décrit le déroulement du projet, puis les règles de conception que nous nous sommes imposées.
 
 \subsection{Déroulement}
-Nous avons travaillé par incréments courts, avec une version utilisable à chaque étape, plutôt que par une méthode formalisée : le projet est individuel et la liste des besoins a évolué avec les essais. La figure~\ref{fig:commits} montre le rythme réel d'après l'historique Git, avec 226 commits sur huit semaines. La semaine 43 (19 au 25 octobre) concentre 93 commits : c'est la phase des sources, des formulaires de candidature et des modèles de CV. Les semaines 45 et 47 ne comptent aucun commit \todo{raison : examens, cours, autre}.
+Nous avons travaillé par incréments courts, avec une version utilisable à chaque étape, plutôt que par une méthode formalisée : nous travaillons en binôme et la liste des besoins a évolué avec les essais. La figure~\ref{fig:commits} montre le rythme réel d'après l'historique Git, avec 234 commits sur neuf semaines. La semaine 43 (19 au 25 octobre) concentre 93 commits : c'est la phase des sources, des formulaires de candidature et des modèles de CV. Les semaines 45 et 47 ne comptent aucun commit.
+
+Nous avons aussi appris en construisant. Nous sommes partis des fondamentaux du développement full-stack, en commençant par la partie serveur : nos acquis en Python et en JavaScript nous ont permis de comprendre rapidement ce que sont une interface de programmation (API), une route, une base de données ou une requête asynchrone, avant d'y brancher l'interface. Ce parcours, du serveur vers l'écran, fut pour nous une expérience très enrichissante.
 
 \begin{figure}[H]
 \centering
 \begin{tikzpicture}[x=1.15cm,y=0.036cm]
-\foreach \w/\n/\l in {0/6/41,1/38/42,2/93/43,3/39/44,4/0/45,5/3/46,6/0/47,7/37/48,8/10/49}{
+\foreach \w/\n/\l in {0/6/41,1/38/42,2/93/43,3/39/44,4/0/45,5/3/46,6/0/47,7/37/48,8/18/49}{
   \fill[black!70] (\w-0.32,0) rectangle (\w+0.32,\n);
   \node[below,font=\scriptsize] at (\w,0) {S\l};
   \ifnum\n>0 \node[above,font=\scriptsize] at (\w,\n) {\n}; \fi
@@ -80,7 +82,7 @@ Nous avons travaillé par incréments courts, avec une version utilisable à cha
 \node[font=\scriptsize,rotate=90] at (-1.05,50) {commits par semaine};
 \end{tikzpicture}
 \caption{Commits par semaine, du 7 octobre au 1\textsuperscript{er} décembre 2026}\label{fig:commits}
-\source{historique Git du projet, réalisé par l'auteur}
+\source{historique Git du projet, réalisé par les auteurs}
 \end{figure}
 
 Les jalons datés se lisent dans l'historique. Le 13 octobre, la recherche publique sur LinkedIn et le signet d'import pour les sites à connexion apparaissent. Le 21 octobre arrivent les modèles de CV et l'ajustement automatique à une page. Le 23 octobre, les systèmes de recrutement Flatchr, Gem, Rippling et JobScore rejoignent le catalogue, ainsi que la page Contacts. Le 25 octobre, le scan automatique en arrière-plan est ajouté. Le 1\textsuperscript{er} novembre, la lecture d'Emploitic couvre les recherches pour l'Algérie. Le 25 novembre, le module Bourses reçoit son catalogue de programmes et sa liste de flux, et la barre latérale suit désormais l'ordre du parcours. Enfin, le 1\textsuperscript{er} décembre, nous corrigeons le classement des offres hors du domaine du candidat (section~
