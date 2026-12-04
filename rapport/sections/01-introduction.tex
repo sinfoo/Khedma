@@ -1,18 +1,18 @@
-\chapter*{Introduction générale}
-\addcontentsline{toc}{chapter}{Introduction générale}
+\chapter*{General Introduction}
+\addcontentsline{toc}{chapter}{General Introduction}
 
-\subsection*{Contexte général}
-Les stages jalonnent le cycle ingénieur, et le premier emploi arrive vite après. Un élève de l'École Nationale d'Ingénieurs de Tunis (ENIT) cherche aujourd'hui sur des sites tunisiens, mais aussi en France, en Allemagne, en Suisse ou au Canada, parce que les offres qui l'intéressent sont dispersées. Chaque site a ses propres filtres et son propre format d'annonce.
+\subsection*{General context}
+Internships punctuate the engineering curriculum, and the first job follows soon after. Today, a student of the École Nationale d'Ingénieurs de Tunis (ENIT) searches Tunisian websites, but also French, German, Swiss or Canadian ones, because the offers of interest are scattered. Each site has its own filters and its own posting format.
 
-\subsection*{Contexte spécifique : problématique et existant}
-Ce parcours pose quatre problèmes concrets. Le même poste apparaît sur plusieurs sites. Des annonces restent en ligne après la clôture, d'autres demandent de payer pour postuler. Les intitulés trompent : une annonce « Engineer » peut viser l'électricité ou la mécanique alors qu'un profil informatique cherche du logiciel. Enfin, chaque candidature demande un CV et une lettre adaptés, puis un suivi des relances que la plupart des étudiants tiennent dans un tableur.
+\subsection*{Specific context: problem statement and existing solutions}
+This process raises four concrete problems. The same position appears on several sites. Some postings stay online after they close, and others ask applicants to pay. Job titles are misleading: an “Engineer” posting may target electrical or mechanical engineering while a computer science profile is looking for software. Finally, each application requires a tailored CV and cover letter, then follow-up of reminders, which most students track in a spreadsheet.
 
-Les sites d'emploi existants répondent à la recherche, pas au reste. Les bibliothèques de collecte comme JobSpy~\cite{jobspy} récupèrent des offres, mais laissent l'analyse, le classement et le suivi à l'utilisateur. Notre question est donc la suivante : comment réunir, trier et suivre les offres d'un étudiant sur un seul outil, sans lui demander de compte, ni de confier son CV à un service distant, et sans lui promettre ce que l'outil ne peut pas vérifier ?
+Existing job sites answer the need for search, not the rest. Generic scraping libraries collect offers but leave analysis, ranking and tracking to the user. Our question is therefore the following: how can we gather, sort and track a student's offers in a single tool, without asking for an account, without making the student hand their CV to a remote service, and without promising what the tool cannot verify?
 
-\subsection*{Solution proposée et réalisations}
-Nous proposons Khedma (« travail » en arabe tunisien), une application web locale. Elle lit 51 sources d'offres publiques en une opération, supprime les doublons, détecte les offres fermées ou douteuses et classe chaque offre d'après le CV de l'étudiant. Elle écrit ensuite un CV et une lettre adaptés à l'offre, à partir du seul contenu du CV, puis suit la candidature jusqu'à la réponse. Les données restent dans un fichier SQLite sur l'ordinateur de l'étudiant. Une intelligence artificielle (IA) en ligne améliore certains résultats si l'étudiant fournit une clé, mais l'application fonctionne entièrement sans elle.
+\subsection*{Proposed solution and achievements}
+We propose Khedma (“work” in Tunisian Arabic), a local web application. It reads 51 public job sources in a single operation, removes duplicates, detects closed or suspicious offers and ranks each offer against the student's CV. It then writes a CV and a cover letter tailored to the offer, using only the content of the CV, and tracks the application until the reply. The data stays in a SQLite file on the student's computer. An online artificial intelligence (AI) improves some results if the student provides a key, but the application works fully without it.
 
-Le développement a duré du 7 octobre au 3 décembre 2026 et compte 234 commits. L'application représente environ 72\,000 lignes de code TypeScript, tests compris, et 419 tests unitaires.
+The application amounts to about 72,000 lines of TypeScript code, tests included, and 419 unit tests.
 
-\subsection*{Organisation du rapport}
-Le rapport comporte trois chapitres. Le premier présente le contexte, la problématique et les solutions existantes, puis fixe les objectifs et la démarche. Le deuxième décrit l'analyse des besoins, l'architecture et le modèle de données. Le troisième détaille la réalisation : collecte, filtrage, évaluation, génération de documents et suivi, puis la validation et les limites. Une conclusion générale rappelle les résultats et propose des perspectives.
+\subsection*{Report organization}
+The report has three chapters. The first presents the context, the problem statement and existing solutions, then sets the objectives and the approach. The second describes the requirements analysis, the architecture and the data model. The third details the implementation: collection, filtering, evaluation, document generation and tracking, followed by validation and limitations. A general conclusion recalls the results and proposes perspectives.

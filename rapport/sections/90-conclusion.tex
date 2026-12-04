@@ -1,11 +1,11 @@
-\chapter*{Conclusion générale}
-\addcontentsline{toc}{chapter}{Conclusion générale}
+\chapter*{General Conclusion}
+\addcontentsline{toc}{chapter}{General Conclusion}
 
-\subsection*{Rappel du contexte et de la problématique}
-Chercher un stage oblige un étudiant ingénieur à parcourir des sources dispersées, à écarter doublons, offres fermées et annonces douteuses, puis à préparer et suivre chaque candidature. Nous nous sommes demandé comment réunir ces tâches dans un seul outil qui garde les données chez l'étudiant, respecte les sites consultés et reste utile sans service d'IA payant.
+\subsection*{Recap of the context and problem statement}
+Looking for an internship forces an engineering student to browse scattered sources, discard duplicates, closed offers and suspicious postings, then prepare and track each application. We asked how to bring these tasks together in a single tool that keeps the data with the student, respects the sites it consults and remains useful without a paid AI service.
 
-\subsection*{Résumé du travail et des étapes clés}
-Nous avons réalisé Khedma, une application locale en Next.js, React et SQLite. Après l'étude de l'existant, qui montre qu'aucune famille d'outils ne couvre tout le parcours (chapitre~1), nous avons défini les besoins, l'architecture et le modèle de données (chapitre~2). Le chapitre~3 a présenté la collecte sur 51 sources, le filtrage, le score de confiance, l'évaluation sur cinq dimensions, la génération de CV et de lettres, et le suivi en huit étapes. Une erreur de classement, une offre d'ingénieur électricien proposée à un profil informatique, nous a conduits à plafonner les offres hors rôle et à recalculer automatiquement les scores hors ligne. L'ensemble est vérifié par 419 tests unitaires et dix-sept scénarios de bout en bout.
+\subsection*{Summary of the work and key steps}
+We built Khedma, a local application in Next.js, React and SQLite. After the study of existing solutions, which shows that no family of tools covers the whole process (chapter~1), we defined the requirements, the architecture and the data model (chapter~2). Chapter~3 presented the collection from 51 sources, the filtering, the confidence score, the five-dimension evaluation, the generation of CVs and cover letters, and the eight-stage tracking. A ranking error, an electrical engineer offer suggested to a computer science profile, led us to cap off-role offers and to recompute scores automatically offline. The whole is verified by 419 unit tests and seventeen end-to-end scenarios.
 
-\subsection*{Perspectives d'amélioration}
-Plusieurs améliorations restent à faire. D'abord, mesurer la qualité du classement sur un jeu d'offres annotées par plusieurs étudiants, et recalibrer les poids d'après ces mesures. Ensuite, réparer ou remplacer les six connecteurs en échec et ajouter des sources tunisiennes. Troisièmement, expliquer en français les évaluations hors ligne, dont le résumé suit aujourd'hui la langue de l'annonce. Enfin, proposer une version qui synchronise plusieurs appareils sans serveur central, pour garder le principe « données locales ».
+\subsection*{Perspectives for improvement}
+Several improvements remain. First, measure the ranking quality on a set of offers annotated by several students, and recalibrate the weights based on these measurements. Second, repair or replace the six failing connectors and add Tunisian sources. Third, explain the offline evaluations in French, whose summary currently follows the language of the posting. Finally, offer a version that synchronizes several devices without a central server, to preserve the “local data” principle.

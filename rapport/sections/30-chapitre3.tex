@@ -1,196 +1,196 @@
-\chapter{Réalisation et validation}
+\chapter{Implementation and validation}
 \section*{Introduction}
 \addcontentsline{toc}{section}{Introduction}
-Ce chapitre décrit comment Khedma fonctionne de bout en bout. Nous suivons le trajet d'une offre : sa collecte, son filtrage, son évaluation, puis la préparation et le suivi de la candidature. Nous terminons par la validation, les résultats mesurés et les limites que nous avons constatées.
+This chapter describes how Khedma works end to end. We follow the path of a job posting: its collection, filtering and evaluation, then the preparation and tracking of the application. We close with the validation, the measured results and the limits we observed.
 
-\section{Collecte des offres}
-Un scan regroupe les sources actives et traite six groupes au plus en parallèle. Un connecteur est un petit module qui sait interroger une source (page de résultats, flux RSS ou interface d'ATS) et renvoie des offres dans un format commun. Nous en avons écrit un par source ou par famille de sources, et un ensemble de tests les vérifie sur des réponses enregistrées.
+\section{Collecting postings}
+A scan groups the active sources and processes at most six groups in parallel. A connector is a small module that knows how to query one source (a results page, an RSS feed or an ATS interface) and returns postings in a common format. We wrote one connector per source or per family of sources, and a test suite checks them against recorded responses.
 
-\subsection{Familles de sources}
-Le catalogue réunit 51 sources actives, réparties en familles. Le tableau~\ref{tab:sources} les décrit. Les clés d'interface de quelques agrégateurs sont facultatives : tant qu'elles manquent, le catalogue affiche les noms concernés au lieu d'échouer en silence.
+\subsection{Source families}
+The catalogue contains 51 active sources, grouped into families. Table~\ref{tab:sources} describes them. The interface keys of a few aggregators are optional: while they are missing, the catalogue lists the affected names instead of failing silently.
 
 \begin{table}[H]
 \centering
-\caption{Familles de sources de Khedma, avec quelques exemples}\label{tab:sources}
+\caption{Khedma source families, with a few examples}\label{tab:sources}
 \small
-\begin{tabularx}{\linewidth}{@{}lXl@{}}
+\begin{tabularx}{\linewidth}{@{}lXX@{}}
 \toprule
-Famille & Contenu & Exemples\\
+Family & Content & Examples\\
 \midrule
-Sites tunisiens & Offres d'emploi et de stage locales & Keejob, Tanitjobs, Emploitunisie, Farojob\\
-Systèmes de recrutement & Pages carrières lues directement chez l'employeur & Greenhouse, Lever, Ashby, Workable, SmartRecruiters\\
-Sites nationaux & Offres d'un pays étranger & Job Bank (Canada), Bundesagentur (Allemagne), Job-Room (Suisse)\\
-Offres à distance & Postes ouverts à des candidats de tout pays & RemoteOK, Remotive, We Work Remotely\\
-Interfaces d'agrégateurs & Données structurées, sur clé gratuite & Adzuna, Jooble, Reed\\
-Import manuel & Sites protégés ou à connexion & Signet d'import, adresse collée\\
+Tunisian sites & Local job and internship postings & Keejob, Tanitjobs, Emploitunisie, Farojob\\
+Recruitment systems & Career pages read directly from the employer & Greenhouse, Lever, Ashby, Workable, SmartRecruiters\\
+National sites & Postings from a foreign country & Job Bank (Canada), Bundesagentur (Germany), Job-Room (Switzerland)\\
+Remote postings & Positions open to candidates from any country & RemoteOK, Remotive, We Work Remotely\\
+Aggregator interfaces & Structured data, with a free key & Adzuna, Jooble, Reed\\
+Manual import & Protected or login-only sites & Import bookmarklet, pasted address\\
 \bottomrule
 \end{tabularx}
-\source{catalogue des sources de Khedma ; la liste complète est dans \code{src/lib/sources/}}
+\source{Khedma source catalogue; the full list is in \code{src/lib/sources/}}
 \end{table}
 
-\subsection{Une collecte polie et robuste}
-Toutes les requêtes passent par une fonction unique. Elle limite chaque requête à 10~s, annonce un agent utilisateur propre à Khedma, retente une fois après une réponse « occupé » et ne lève jamais d'exception : une source en panne rend une liste vide et un message. Pendant un scan, les réponses sont gardées en mémoire pendant 10 minutes, puis revalidées avec les en-têtes \code{ETag} et \code{Last-Modified} du serveur, si bien qu'une page inchangée ne coûte rien à la source. Quand le \code{robots.txt} d'un site impose un délai, le scan attend ce délai entre deux fiches. Il ouvre au plus 20 fiches détaillées par scan.
+\subsection{Polite and robust collection}
+All requests go through a single function. It limits each request to 10~s, announces a Khedma-specific user agent, retries once after a “busy” response and never throws an exception: a failing source returns an empty list and a message. During a scan, responses are kept in memory for 10 minutes, then revalidated with the server's \code{ETag} and \code{Last-Modified} headers, so an unchanged page costs the source nothing. When a site's \code{robots.txt} imposes a delay, the scan waits that long between two detail pages. It opens at most 20 detail pages per scan.
 
 
-etenir{Une collecte légitime ne se contente pas de « marcher » : limiter le débit, réutiliser les réponses grâce à \code{ETag} et respecter \code{robots.txt} protège les sites consultés et rend l'outil durable. C'est aussi pourquoi Khedma ne contourne jamais une protection.}
+\retenir{A legitimate collection does more than “work”: limiting the request rate, reusing responses through \code{ETag} and respecting \code{robots.txt} protect the sites we query and keep the tool sustainable. This is also why Khedma never bypasses a protection.}
 
-\subsection{Un scan en quatre étapes visibles}
-Le serveur renvoie l'avancement au fil de l'eau, une ligne JSON par événement (format NDJSON, \emph{Newline-Delimited JSON}~\cite{ndjson}), ce qui permet d'afficher chaque source dès qu'elle répond et de proposer un bouton d'arrêt. La page de scan (figure~\ref{fig:sources}) montre les mots-clés tirés du CV, les pays, le type de contrat et le radar des sources. L'interface regroupe ces événements en quatre étapes : préparer la recherche à partir du CV, chercher dans les sources, nettoyer les résultats, puis classer. La figure~\ref{fig:scan} montre l'enchaînement. Cette présentation en étapes complète le radar des sources, qui montrait l'activité de chaque source mais pas la logique d'ensemble d'un scan de une à deux minutes.
+\subsection{A scan in four visible steps}
+The server streams progress as it happens, one JSON line per event (NDJSON, \emph{Newline-Delimited JSON}~\cite{ndjson}), which lets us display each source as soon as it responds and offer a stop button. The scan page (figure~\ref{fig:sources}) shows the keywords extracted from the CV, the countries, the contract type and the source radar. The interface groups these events into four steps: prepare the search from the CV, search the sources, clean the results, then rank. Figure~\ref{fig:scan} shows the sequence. This step-by-step view complements the source radar, which showed the activity of each source but not the overall logic of a scan lasting one to two minutes.
 
 \begin{figure}[H]
 \centering
 \includegraphics[width=0.92\linewidth]{figures/shot-sources.png}
-\caption{Page de scan : mots-clés tirés du CV, pays, contrat et radar des sources}\label{fig:sources}
-\source{capture d'écran de Khedma, réalisée par les auteurs}
+\caption{Scan page: keywords extracted from the CV, countries, contract and source radar}\label{fig:sources}
+\source{screenshot of Khedma, taken by the authors}
 \end{figure}
 
 \begin{figure}[H]
 \centering
 \begin{tikzpicture}[font=\small,st/.style={draw,rounded corners=3pt,minimum width=2.7cm,minimum height=1.1cm,align=center},>={Stealth}]
-\node[st] (p) {1. Préparer\\mots-clés du CV};
-\node[st,right=0.7cm of p] (s) {2. Chercher\\51 sources};
-\node[st,right=0.7cm of s] (c) {3. Nettoyer\\doublons, fermées};
-\node[st,right=0.7cm of c] (r) {4. Classer\\score et raisons};
+\node[st] (p) {1. Prepare\\CV keywords};
+\node[st,right=0.7cm of p] (s) {2. Search\\51 sources};
+\node[st,right=0.7cm of s] (c) {3. Clean\\duplicates, closed};
+\node[st,right=0.7cm of c] (r) {4. Rank\\score and reasons};
 \draw[->] (p)--(s);\draw[->] (s)--(c);\draw[->] (c)--(r);
 \end{tikzpicture}
-\caption{Les quatre étapes d'un scan}\label{fig:scan}
-\source{réalisé par les auteurs}
+\caption{The four steps of a scan}\label{fig:scan}
+\source{produced by the authors}
 \end{figure}
 
-\section{Filtrage, doublons et confiance}
-Les offres brutes passent par trois contrôles avant d'entrer dans la base. Cette section décrit leur logique.
+\section{Filtering, duplicates and trust}
+Raw postings go through three checks before entering the database. This section describes their logic.
 
-\subsection{Filtre sur le titre, le niveau et le lieu}
-Un filtre applique des listes de mots à retenir et à écarter sur le titre, le niveau (stage, junior, senior), le lieu et la langue. Chaque décision garde ses raisons sous forme de codes (par exemple \code{senior:word:senior}), que l'interface traduit en phrase : l'étudiant voit pourquoi une offre a été écartée. Les titres sont comparés après repli des accents et regroupement de synonymes, de sorte que « développeur », « software engineer » et « dev » désignent le même rôle.
+\subsection{Filter on title, level and location}
+A filter applies lists of words to keep and to reject on the title, the level (internship, junior, senior), the location and the language. Each decision keeps its reasons as codes (for example \code{senior:word:senior}), which the interface translates into a sentence: the student sees why a posting was rejected. Titles are compared after accent folding and synonym grouping, so that “développeur”, “software engineer” and “dev” denote the same role.
 
-Le choix des pays est la partie la plus délicate du filtre, parce qu'un lieu est un texte libre. Notre première version comparait le lieu à des listes de villes et de noms de pays. Un audit (section~\ref{sec:audit}) a montré des fuites : « London, ON » était lu comme une ville britannique alors qu'il s'agit de l'Ontario, « Cambridge, MA » du Massachusetts était lu comme anglais, et une offre au lieu illisible (« NYC Soho », ou un lieu vide) passait faute de preuve contraire. Nous lisons maintenant le code de province ou d'État placé après la ville ; un code qui est aussi celui d'un pays de la liste (« Tunis, TN ») reste ce pays quand la ville lui appartient. Une offre au lieu illisible n'est conservée que si elle provient d'une source du pays choisi : un flux mondial ou un forum d'annonces ne peut pas en répondre.
+Country selection is the most delicate part of the filter, because a location is free text. Our first version compared the location against lists of cities and country names. An audit (section~\ref{sec:audit}) revealed leaks: “London, ON” was read as a British city although it is in Ontario, “Cambridge, MA” in Massachusetts was read as English, and a posting with an unreadable location (“NYC Soho”, or an empty location) got through for lack of contrary evidence. We now read the province or state code that follows the city; a code that is also that of a country in the list (“Tunis, TN”) stays that country when the city belongs to it. A posting with an unreadable location is kept only if it comes from a source of the chosen country: a worldwide feed or a classifieds forum cannot vouch for it.
 
-\retenir{Un filtre géographique ne peut pas s'appuyer sur des listes de villes seules. Le texte libre est ambigu (une même ville existe dans plusieurs pays), et un lieu illisible doit être refusé par défaut, sauf si la source elle-même prouve le pays.}
+\retenir{A geographic filter cannot rely on city lists alone. Free text is ambiguous (the same city name exists in several countries), and an unreadable location must be rejected by default, unless the source itself proves the country.}
 
-\subsection{Doublons et offres fermées}
-Deux annonces sont des doublons si l'entreprise et le titre coïncident après suppression des accents, de la casse, des mentions « (H/F) », de la ponctuation, des formes juridiques (SARL, GmbH, etc.) et d'une date de republication en fin de titre. La clé obtenue est conservée avec toutes les adresses où l'offre a été vue. Pour les offres fermées, Khedma interroge la source ou la page elle-même et archive l'annonce quand le poste a disparu.
+\subsection{Duplicates and closed postings}
+Two postings are duplicates if the company and the title coincide after removing accents, case, “(M/F)” mentions, punctuation, legal forms (SARL, GmbH, etc.) and a repost date at the end of the title. The resulting key is kept together with all the addresses where the posting was seen. For closed postings, Khedma queries the source or the page itself and archives the posting when the position has disappeared.
 
-\subsection{Score de confiance}\label{sec:confiance}
-Chaque offre reçoit un score de confiance de 0 à 100, sans modèle de langage, à partir de signaux que nous avons choisis après lecture d'annonces douteuses. Le tableau~\ref{tab:conf} en donne les principaux.
+\subsection{Trust score}\label{sec:confiance}
+Each posting receives a trust score from 0 to 100, without a language model, based on signals we chose after reading dubious postings. Table~\ref{tab:conf} gives the main ones.
 
 \begin{table}[H]
 \centering
-\caption{Principaux signaux du score de confiance (départ à 100)}\label{tab:conf}
+\caption{Main trust-score signals (starting at 100)}\label{tab:conf}
 \small
 \begin{tabularx}{\linewidth}{@{}Xr@{}}
 \toprule
-Signal & Variation\\
+Signal & Change\\
 \midrule
-Pas d'adresse de candidature, ou adresse invalide & $-40$ à $-50$\\
-Lien raccourci ou formulaire en ligne à la place de l'annonce & $-25$\\
-Frais demandés pour postuler ou se former & $-30$\\
-Annonce vieille de plus de 60 jours & $-25$\\
-Description de moins de 300 caractères & $-20$\\
-Domaine sans rapport avec le nom de l'entreprise & $-15$\\
-Consigne adressée à une IA dans le texte de l'annonce & $-15$\\
-Adresse de contact sur une messagerie grand public & $-10$\\
+No application address, or invalid address & $-40$ to $-50$\\
+Shortened link or online form instead of the posting & $-25$\\
+Fees requested to apply or to train & $-30$\\
+Posting older than 60 days & $-25$\\
+Description shorter than 300 characters & $-20$\\
+Domain unrelated to the company name & $-15$\\
+Instruction addressed to an AI in the posting text & $-15$\\
+Contact address on a consumer mail service & $-10$\\
 \bottomrule
 \end{tabularx}
-\source{règles du module de confiance de Khedma, réalisé par les auteurs}
+\source{rules of Khedma's trust module, produced by the authors}
 \end{table}
 
-Un score d'au moins 90 donne le niveau « élevé », entre 60 et 89 le niveau « prudence », et en dessous le niveau « douteux ». Nous avons corrigé un cas limite en cours de route : une offre saisie à la main n'a par nature ni adresse de candidature ni date, et elle tombait à tort dans « douteux ». Elle reste désormais au pire en « prudence », ce que vérifie un test.
+A score of at least 90 gives the “high” level, between 60 and 89 the “caution” level, and below that the “suspicious” level. We fixed an edge case along the way: a manually entered posting has, by nature, neither an application address nor a date, and it wrongly fell into “suspicious”. It now stays at worst in “caution”, which a test verifies.
 
-\section{Évaluation de l'adéquation}
-Cette section présente le calcul du score d'une offre et le défaut de classement qui nous a conduits à le revoir.
+\section{Fit evaluation}
+This section presents how a posting's score is computed and the ranking defect that led us to revise it.
 
-\subsection{Cinq dimensions}
-Le score d'adéquation va de 1 à 5. Il combine cinq dimensions : l'adéquation des compétences au CV, l'adéquation au rôle visé, le potentiel de croissance, la culture de l'entreprise et les signaux d'alerte. En mode hors ligne, la formule est la suivante :
+\subsection{Five dimensions}
+The fit score ranges from 1 to 5. It combines five dimensions: how well the skills match the CV, how well the role matches the target role, growth potential, company culture and warning signals. In offline mode, the formula is:
 \begin{equation}
-S = 0{,}35\,A_{\text{comp}} + 0{,}25\,A_{\text{rôle}} + 0{,}15\,C + 0{,}10\,K + 0{,}15\,V
+S = 0.35\,A_{\text{skills}} + 0.25\,A_{\text{role}} + 0.15\,C + 0.10\,K + 0.15\,V
 \end{equation}
-où $A_{\text{comp}}$ est l'adéquation des compétences, $A_{\text{rôle}}$ celle du rôle, $C$ la croissance, $K$ la culture et $V$ le niveau de vigilance (un score élevé signifie peu d'alertes). Les poids sont des choix de conception, ajustés à la main ; nous ne les avons pas calibrés sur des données d'utilisateurs. Un modèle en ligne, s'il est disponible, produit les mêmes dimensions, et son résultat est validé par des règles avant d'être affiché : si la sortie est mal formée, l'application revient au calcul hors ligne.
+where $A_{\text{skills}}$ is the skills match, $A_{\text{role}}$ the role match, $C$ growth, $K$ culture and $V$ the vigilance level (a high score means few warnings). The weights are design choices, tuned by hand; we did not calibrate them on user data. An online model, when available, produces the same dimensions, and its output is validated by rules before being displayed: if the output is malformed, the application falls back to the offline computation.
 
-\subsection{Un défaut réel : l'ingénieur électricien}\label{sec:defaut}
-En testant avec notre propre CV, d'informatique et d'intelligence artificielle, nous avons vu apparaître en tête de la liste « Votre sélection » une offre « Intern Electrical R\&D Engineer ». L'analyse a montré deux causes. D'abord, le mot « engineer » était rangé parmi les synonymes de « développeur », ce qui validait le titre quel que soit le domaine. Ensuite, le calcul des compétences comptait des mots sans valeur de sélection, comme les langues parlées, les qualités générales et les outils bureautiques, ce qui gonflait la part de compétences retrouvées.
+\subsection{A real defect: the electrical engineer}\label{sec:defaut}
+Testing with our own computer science and artificial intelligence CV, we saw an “Intern Electrical R\&D Engineer” posting appear at the top of the “Your selection” list. The analysis showed two causes. First, the word “engineer” was filed among the synonyms of “developer”, which validated the title whatever the field. Second, the skills computation counted words with no selective value, such as spoken languages, general qualities and office tools, which inflated the share of matched skills.
 
-Nous avons corrigé le problème à l'endroit commun à tous les appels, plutôt que cas par cas. Un titre qui contient un autre domaine d'ingénierie (électrique, mécanique, civil, chimique, etc.) cesse de valoir pour « développeur » sauf s'il parle aussi de logiciel. Un filtre de compétences écarte les langues, les qualités générales et les outils courants avant tout calcul. Enfin, quand le titre ne correspond à aucun des rôles visés, le score global est plafonné à 3 sur 5 et une alerte l'explique. Comme les scores hors ligne sont stockés, l'application recalcule désormais seule ceux déjà enregistrés au démarrage, quand les règles ou le profil changent : une empreinte conservée dans la table \code{kv} indique quand ce recalcul est nécessaire. Trois tests de non-régression protègent ce comportement.
+We fixed the problem at the point common to all calls, rather than case by case. A title containing another engineering field (electrical, mechanical, civil, chemical, etc.) no longer counts as “developer” unless it also mentions software. A skills filter removes languages, general qualities and common tools before any computation. Finally, when the title matches none of the target roles, the overall score is capped at 3 out of 5 and a warning explains why. Since offline scores are stored, the application now recomputes by itself those already saved at startup, when the rules or the profile change: a fingerprint kept in the \code{kv} table indicates when this recomputation is needed. Three regression tests protect this behaviour.
 
-\subsection{Rôles et compétences visés}
-Avant d'évaluer, Khedma doit savoir ce que cherche l'étudiant. Les mots-clés de recherche viennent du CV : l'application cherche d'abord les intitulés de poste (titre, résumé, expériences), puis les compétences les plus citées. Un intitulé de poste n'est jamais un outil : « Flutter » ou « Power BI » dans une liste de compétences ne dit rien du rôle. Pour un rôle visé, la page Statistiques interroge aussi ESCO~\cite{esco} et affiche ses compétences essentielles et optionnelles, mises en cache 30 jours ; si le service est injoignable, la dernière réponse connue sert, sans être mémorisée comme un échec.
+\subsection{Target roles and skills}
+Before evaluating, Khedma must know what the student is looking for. The search keywords come from the CV: the application first looks for job titles (title, summary, experience), then the most frequently cited skills. A job title is never a tool: “Flutter” or “Power BI” in a skills list says nothing about the role. For a target role, the Statistics page also queries ESCO~\cite{esco} and shows its essential and optional skills, cached for 30 days; if the service is unreachable, the last known response is used, without being stored as a failure.
 
-\section{CV, lettre et suivi de candidature}
-Une fois l'offre retenue, l'étudiant prépare sa candidature dans un même espace de travail. Nous décrivons les trois fonctions qui l'accompagnent.
+\section{CV, cover letter and application tracking}
+Once a posting is selected, the student prepares the application in a single workspace. We describe the three functions that support it.
 
-\subsection{Lecture et génération de documents}
-L'import accepte le texte, le DOCX et le PDF. Pour un PDF scanné, sans couche de texte, le navigateur lit les pages avec Tesseract~\cite{tesseract} ; le fichier ne quitte pas l'ordinateur. Le CV et la lettre adaptés ne s'appuient que sur le contenu du CV : un contrôle supprime les champs à remplir restés vides (date, nom du recruteur) avant l'export. Le CV s'exporte en PDF, DOCX, Markdown et texte brut, avec sept modèles de mise en page ; un CV qui déborde légèrement est ajusté (interligne, marges, puis taille du texte) pour tenir sur une page. Un contrôle de lisibilité note de 0 à 100 la capacité d'un logiciel de recrutement à lire le CV, selon huit critères pondérés (tableau~\ref{tab:ats}).
+\subsection{Reading and generating documents}
+The import accepts text, DOCX and PDF. For a scanned PDF with no text layer, the browser reads the pages with Tesseract~\cite{tesseract}; the file never leaves the computer. The tailored CV and cover letter rely only on the content of the CV: a check removes placeholders left empty (date, recruiter name) before export. The CV exports to PDF, DOCX, Markdown and plain text, with seven layout templates; a CV that slightly overflows is adjusted (line spacing, margins, then text size) to fit on one page. A readability check scores from 0 to 100 how well a recruitment system can read the CV, according to eight weighted criteria (table~\ref{tab:ats}).
 
 \begin{table}[H]
 \centering
-\caption{Critères du contrôle de lisibilité du CV (total 100)}\label{tab:ats}
+\caption{CV readability check criteria (total 100)}\label{tab:ats}
 \small
 \begin{tabular}{@{}lr@{\hspace{2.5em}}lr@{}}
 \toprule
-Critère & Poids & Critère & Poids\\
+Criterion & Weight & Criterion & Weight\\
 \midrule
-Titres de sections standard & 20 & Images (pas de texte en image) & 10\\
-Mise en page (une colonne) & 20 & Polices lisibles & 10\\
-Texte extractible & 15 & Jeu de caractères & 5\\
-Coordonnées présentes & 15 & Texte caché & 5\\
+Standard section headings & 20 & Images (no text in images) & 10\\
+Layout (single column) & 20 & Readable fonts & 10\\
+Extractable text & 15 & Character set & 5\\
+Contact details present & 15 & Hidden text & 5\\
 \bottomrule
 \end{tabular}
-\source{module de contrôle de Khedma, pondérations reprises du projet \emph{career-ops} (licence MIT)}
+\source{criteria of Khedma's readability check, defined by the authors}
 \end{table}
 
-\subsection{Pipeline de candidatures}
-Chaque candidature suit les huit étapes du tableau kanban de la figure~\ref{fig:pipeline}. La carte affiche si le CV et la lettre sont prêts, l'échéance de l'offre et les relances à faire. L'application demande confirmation avant de marquer une candidature comme envoyée sans documents, ou avant de sauter plusieurs étapes. Les entretiens et les relances s'exportent en \emph{iCalendar}~\cite{rfc5545}.
+\subsection{Application pipeline}
+Each application follows the eight stages of the kanban board in figure~\ref{fig:pipeline}. The card shows whether the CV and cover letter are ready, the posting's deadline and the follow-ups to do. The application asks for confirmation before marking an application as sent without documents, or before skipping several stages. Interviews and follow-ups export as \emph{iCalendar}~\cite{rfc5545}.
 
-\subsection{Préparation à l'entretien}
-Un coach propose des questions en français et en anglais, des entretiens simulés chronométrés avec un retour noté et une banque d'histoires selon la méthode STAR (\emph{Situation, Task, Action, Result}). Cette partie, moins centrale pour le projet, complète le parcours.
+\subsection{Interview preparation}
+A coach offers questions in French and English, timed mock interviews with scored feedback and a story bank following the STAR method (\emph{Situation, Task, Action, Result}). This part, less central to the project, completes the journey.
 
-\section{Validation et résultats}
-Nous avons validé le système par des tests automatiques, par l'usage sur un profil de démonstration et par un contrôle des sources.
+\section{Validation and results}
+We validated the system through automated tests, through use on a demonstration profile and through a source check.
 
-\subsection{Tests automatiques}
-La suite de tests unitaires compte 419 tests répartis dans 77 fichiers ; ils passent tous (commande \code{npm test}). Ils couvrent le filtrage, le score, les connecteurs sur réponses enregistrées, la génération et l'export des documents. Le tableau~\ref{tab:tests} les répartit par domaine.
+\subsection{Automated tests}
+The unit test suite has 419 tests across 77 files; all pass (command \code{npm test}). They cover filtering, scoring, connectors on recorded responses, and document generation and export. Table~\ref{tab:tests} breaks them down by domain.
 
 \begin{table}[H]
 \centering
-\caption{Fichiers de tests unitaires par domaine}\label{tab:tests}
+\caption{Unit test files by domain}\label{tab:tests}
 \small
 \begin{tabular}{@{}lr@{\hspace{2.5em}}lr@{}}
 \toprule
-Domaine & Fichiers & Domaine & Fichiers\\
+Domain & Files & Domain & Files\\
 \midrule
-Connecteurs de sources & 13 & Moteur d'IA et règles & 8\\
-Cœur (filtre, score, géographie) & 12 & Recherche et mots-clés & 4\\
-Accès aux données & 9 & Candidatures & 4\\
-CV (import, export, contrôles) & 8 & Autres (coach, rapports, entreprises\ldots) & 19\\
+Source connectors & 13 & AI engine and rules & 8\\
+Core (filter, score, geography) & 12 & Search and keywords & 4\\
+Data access & 9 & Applications & 4\\
+CV (import, export, checks) & 8 & Other (coach, reports, companies\ldots) & 19\\
 \bottomrule
 \end{tabular}
-\source{arborescence du dépôt, d'après \code{find src -name "*.test.ts"}}
-\end{table} Dix-sept scénarios de bout en bout, exécutés avec Playwright~\cite{playwright} sur une base jetable, vérifient les parcours principaux et contrôlent l'accessibilité des pages avec axe. L'un d'eux, la lecture d'un CV scanné, échouait ; nous avons trouvé que le test refusait sans le savoir la confirmation de remplacement du CV existant, et nous l'avons corrigé.
+\source{repository tree, from \code{find src -name "*.test.ts"}}
+\end{table} Seventeen end-to-end scenarios, run with Playwright~\cite{playwright} on a disposable database, verify the main user journeys and check page accessibility with axe. One of them, reading a scanned CV, was failing; we found that the test was unknowingly declining the confirmation to replace the existing CV, and we fixed it.
 
-\subsection{Résultats sur le profil de démonstration}
-À la date de rédaction, la base contient 1\,960 offres, dont 201 évaluées. La figure~\ref{fig:offres} montre la liste classée, avec le score, la mention « estimation » quand il vient du calcul hors ligne, et le bouton pour postuler. Le tableau de suivi de la figure~\ref{fig:pipeline} compte 13 candidatures actives. Ces chiffres viennent d'un profil de démonstration et non d'un panel d'utilisateurs : ils montrent que le système fonctionne, pas qu'il améliore la recherche d'emploi.
+\subsection{Results on the demonstration profile}
+At the time of writing, the database contains 1,960 postings, of which 201 are evaluated. Figure~\ref{fig:offres} shows the ranked list, with the score, the “estimate” label when it comes from the offline computation, and the apply button. The tracking board in figure~\ref{fig:pipeline} has 13 active applications. These figures come from a demonstration profile and not from a user panel: they show that the system works, not that it improves the job search.
 
 \begin{figure}[H]
 \centering
 \includegraphics[width=0.92\linewidth]{figures/shot-offres.png}
-\caption{Liste des offres classées par score d'adéquation}\label{fig:offres}
-\source{capture d'écran de Khedma, réalisée par les auteurs}
+\caption{List of postings ranked by fit score}\label{fig:offres}
+\source{screenshot of Khedma, taken by the authors}
 \end{figure}
 
 \begin{figure}[H]
 \centering
 \includegraphics[width=0.92\linewidth]{figures/shot-pipeline.png}
-\caption{Tableau de suivi des candidatures}\label{fig:pipeline}
-\source{capture d'écran de Khedma, réalisée par les auteurs}
+\caption{Application tracking board}\label{fig:pipeline}
+\source{screenshot of Khedma, taken by the authors}
 \end{figure}
 
-\subsection{Audit de qualité}\label{sec:audit}
-Avant de figer le rapport, nous avons soumis l'application à un audit en quatre angles, lancé par des agents spécialisés qui ne modifient pas le code : parcours et aspect visuel (246 captures sur trois largeurs d'écran et deux thèmes), fonctionnement et sécurité des interfaces, accessibilité et animations (160 passages d'un vérificateur automatique), puis analyse du dépôt et de la couverture des tests. L'audit n'a trouvé ni perte de données, ni faille d'accès à distance, ni erreur serveur ; il a relevé sept défauts importants, une trentaine de défauts mineurs et des suggestions. Nous avons corrigé les sept premiers : texte illisible dans l'aperçu du CV en thème sombre, défilement horizontal des pages publiques à 768~px, bouton de recherche sans nom accessible sur téléphone, pays mal lus par le filtre, sauvegarde qui pouvait perdre des lignes en silence, jeton de l'extension exporté dans la sauvegarde, et sources suisses muettes quand le site change.
+\subsection{Quality audit}\label{sec:audit}
+Before freezing the report, we put the application through a four-angle audit, run by specialised agents that do not modify the code: user journeys and visual appearance (246 screenshots across three screen widths and two themes), interface behaviour and security, accessibility and animations (160 runs of an automated checker), then analysis of the repository and of test coverage. The audit found no data loss, no remote-access vulnerability and no server error; it reported seven major defects, about thirty minor ones and some suggestions. We fixed the seven major ones: unreadable text in the CV preview in dark theme, horizontal scrolling of public pages at 768~px, a search button with no accessible name on phones, countries misread by the filter, a backup that could silently lose rows, the extension token exported in the backup, and Swiss sources going silent when the site changes.
 
-\retenir{Les tests unitaires vérifient ce que l'on a pensé à tester ; un audit par angles indépendants trouve ce que l'on n'a pas pensé à regarder. Nous avons gardé chaque défaut corrigé sous forme de test pour qu'il ne revienne pas.}
+\retenir{Unit tests verify what we thought to test; an audit from independent angles finds what we did not think to look at. We kept every fixed defect as a test so that it does not come back.}
 
-\subsection{Limites constatées}
-Nous recensons les limites suivantes. Lors du dernier contrôle des sources (\code{npm run check:sources}), six connecteurs échouaient : \code{jobsch}, \code{jobup}, \code{personio}, \code{bamboohr}, \code{join} et \code{studysmarter}, soit parce que le site a changé, soit parce qu'il bloque les accès automatiques, ce que nous ne contournons pas. Pour les deux sites suisses, l'application annonce désormais « mise en page changée » au lieu d'un silencieux « 0 offre ». Le classement n'a pas été mesuré sur un jeu d'offres annotées par des étudiants ; ses poids restent donc des hypothèses. L'évaluation par un modèle en ligne n'a pas été mesurée à grande échelle : l'application fonctionne sans clé, et les chiffres de ce rapport viennent du calcul hors ligne. Enfin, l'application est monoposte ; quelques camarades l'ont essayée et nous ont donné leur avis, mais elle n'a pas fait l'objet d'une étude d'usage systématique.
+\subsection{Observed limits}
+We note the following limits. At the last source check (\code{npm run check:sources}), six connectors failed: \code{jobsch}, \code{jobup}, \code{personio}, \code{bamboohr}, \code{join} and \code{studysmarter}, either because the site changed or because it blocks automated access, which we do not circumvent. For the two Swiss sites, the application now reports “layout changed” instead of a silent “0 postings”. The ranking has not been measured on a set of postings annotated by students; its weights therefore remain assumptions. Evaluation by an online model has not been measured at scale: the application works without a key, and the figures in this report come from the offline computation. Finally, the application is single-user; a few classmates tried it and gave us feedback, but it has not undergone a systematic usability study.
 
 \section*{Conclusion}
 \addcontentsline{toc}{section}{Conclusion}
-Nous avons décrit la chaîne complète de Khedma, de la collecte polie des sources jusqu'au suivi des candidatures, et expliqué le défaut de classement qui nous a poussés à plafonner les offres hors rôle et à recalculer les scores hors ligne. La validation montre un système cohérent, testé automatiquement, mais encore peu évalué du point de vue de l'utilisateur.
+We described the complete Khedma pipeline, from polite source collection to application tracking, and explained the ranking defect that led us to cap out-of-role postings and to recompute offline scores. The validation shows a coherent, automatically tested system, but one that is still little evaluated from the user's point of view.

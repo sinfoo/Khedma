@@ -1,96 +1,80 @@
-\chapter{Contexte et état de l'art}
+\chapter{Context and State of the Art}
 \section*{Introduction}
 \addcontentsline{toc}{section}{Introduction}
-Ce chapitre situe le projet. Nous décrivons d'abord comment un étudiant cherche un stage et où le processus se bloque, puis nous formulons la problématique et les objectifs. Nous passons ensuite en revue les outils existants et expliquons en quoi Khedma s'en distingue. Nous terminons par la démarche de travail suivie pendant les huit semaines de développement.
+This chapter sets out the context of the project. We first describe how a student looks for an internship and where the process stalls, then we state the problem and the objectives. Next, we review the existing tools and explain how Khedma differs from them. We conclude with the working method followed during development.
 
-\section{Contexte et problématique}
-Cette section décrit le parcours de recherche d'un stage, en relevant les points où l'étudiant perd du temps ou de l'information, puis en tire une problématique.
+\section{Context and Problem Statement}
+This section describes the internship search journey, pointing out where the student loses time or information, and derives a problem statement from it.
 
-\subsection{Une recherche dispersée et répétitive}
-Un étudiant qui vise la Tunisie consulte des sites comme Keejob~\cite{keejob}, Tanitjobs~\cite{tanitjobs} ou Emploitic~\cite{emploitic}. S'il vise l'étranger, il ajoute les sites nationaux de chaque pays et les pages « carrières » des entreprises. Ces pages reposent souvent sur un logiciel de suivi des candidatures (\emph{Applicant Tracking System}, ATS) comme Greenhouse, qui expose les postes de chaque entreprise par une interface publique~\cite{greenhouse}. Dans notre catalogue, 51 sources sont actives à la fin du développement, et aucune ne publie les offres de toutes les autres.
+\subsection{A Scattered and Repetitive Search}
+A student targeting Tunisia browses sites such as Keejob~\cite{keejob}, Tanitjobs~\cite{tanitjobs} or Emploitic~\cite{emploitic}. A student targeting foreign countries adds the national sites of each country and the companies' “careers” pages. These pages often rely on an applicant tracking system (\emph{Applicant Tracking System}, ATS) such as Greenhouse, which exposes each company's positions through a public interface~\cite{greenhouse}. In our catalog, 51 sources are active at the end of development, and none of them publishes the offers of all the others.
 
-La recherche se répète chaque semaine avec les mêmes mots-clés, et le résultat se mélange : doublons entre sites, annonces fermées, intitulés ambigus. Nous avons relevé un cas typique pendant les tests. Avec un CV d'informatique et d'intelligence artificielle, la première version du classement plaçait en tête un stage « Electrical R\&D Engineer ». Le mot « engineer » suffisait à valider le titre, et ni le domaine ni les compétences n'entraient en jeu. Nous reviendrons sur ce défaut et sa correction au chapitre~3.
+The search is repeated every week with the same keywords, and the results are mixed: duplicates across sites, closed postings, ambiguous titles. We noted a typical case during testing. With a computer science and artificial intelligence CV, the first version of the ranking put an “Electrical R\&D Engineer” internship at the top. The word “engineer” was enough to validate the title, and neither the field nor the skills came into play. We come back to this flaw and its correction in chapter~3.
 
-\subsection{Problématique}
-La recherche est donc lente et peu fiable, et la préparation d'une candidature (CV adapté, lettre, formulaire, relance) ajoute un travail manuel que rien ne suit. Les solutions en ligne posent un second problème : elles demandent un compte et reçoivent le CV, c'est-à-dire des données personnelles complètes. Ce choix est contestable pour un étudiant qui ne sait pas qui lira ces données. Kleppmann et ses coauteurs défendent à ce sujet les logiciels « local-first », où l'utilisateur garde la maîtrise de ses données sur son propre appareil~\cite{localfirst}.
+\subsection{Problem Statement}
+The search is therefore slow and unreliable, and preparing an application (tailored CV, letter, form, follow-up) adds manual work that nothing tracks. Online solutions raise a second problem: they require an account and receive the CV, that is, complete personal data. This choice is questionable for a student who does not know who will read that data. Kleppmann and his co-authors argue in this respect for “local-first” software, where users keep control of their data on their own device~\cite{localfirst}.
 
-Nous formulons la problématique ainsi : comment concevoir un outil qui automatise la collecte, le tri et le suivi des offres pour un étudiant ingénieur, tout en gardant ses données chez lui, en respectant les règles des sites consultés et en restant utile sans service d'IA payant ?
+We state the problem as follows: how can we design a tool that automates the collection, sorting and tracking of offers for an engineering student, while keeping their data on their own machine, respecting the rules of the sites consulted, and remaining useful without a paid AI service?
 
-\subsection{Objectifs}
-Nous avons fixé cinq objectifs, vérifiables dans l'application :
+\subsection{Objectives}
+We set five objectives, each verifiable in the application:
 \begin{itemize}[leftmargin=1.4em,itemsep=1pt]
-\item collecter les offres de sources variées en une seule opération, avec arrêt possible et compte rendu par source ;
-\item supprimer les doublons, repérer les offres fermées et signaler les annonces douteuses ;
-\item classer chaque offre d'après le CV, en donnant les raisons du score ;
-\item produire un CV et une lettre sans information inventée, puis suivre la candidature de l'envoi à la réponse ;
-\item rester utilisable hors ligne, sans compte, avec des données exportables.
+\item collect offers from varied sources in a single operation, with the ability to stop and a per-source report;
+\item remove duplicates, detect closed offers and flag suspicious postings;
+\item rank each offer according to the CV, giving the reasons for the score;
+\item produce a CV and a letter without invented information, then track the application from submission to reply;
+\item remain usable offline, without an account, with exportable data.
 \end{itemize}
 
-\section{Étude de l'existant}
-Nous comparons ici trois familles d'outils avec les objectifs ci-dessus. Les informations viennent des sites officiels cités et de notre usage au moment de la rédaction ; elles restent à jour de cette date seulement.
+\section{Review of Existing Solutions}
+Here we compare three families of tools against the objectives above. The information comes from the cited official sites and from our own use at the time of writing; it is current only as of that date.
 
-\subsection{Sites d'emploi}
-Keejob, Tanitjobs et Emploitic publient des offres liées à leur propre base d'annonceurs. Ils conviennent à la recherche dans un pays, mais chacun voit seulement ses annonces. Ils ne comparent pas l'offre au CV de l'étudiant et ne suivent pas la candidature une fois qu'elle a quitté le site.
+\subsection{Job Sites}
+Keejob, Tanitjobs and Emploitic publish offers tied to their own base of advertisers. They suit a search within one country, but each sees only its own postings. They do not compare the offer with the student's CV and do not track the application once it has left the site.
 
-\subsection{Collecteurs et agrégateurs}
-JobSpy~\cite{jobspy} est une bibliothèque open source qui récupère des offres de plusieurs grands sites. Elle règle la collecte, mais laisse de côté le classement, la génération de documents et le suivi. Les interfaces publiques des ATS~\cite{greenhouse} donnent des données propres, mais couvrent une entreprise à la fois. Pour les sites protégés par une vérification anti-robot ou une connexion, nous avons choisi de ne pas contourner la protection : l'utilisateur importe alors les offres qu'il voit lui-même, grâce à un signet de navigateur.
+\subsection{Scrapers and Aggregators}
+Open-source scraping libraries retrieve offers from several major sites. They handle collection, but leave aside ranking, document generation and tracking. The public ATS interfaces~\cite{greenhouse} give clean data, but cover one company at a time. For sites protected by an anti-bot check or a login, we chose not to circumvent the protection: the user instead imports the offers they see themselves, using a browser bookmarklet.
 
-\subsection{Appariement entre un CV et une offre}
-Classer une offre pour un CV revient à mesurer leur proximité. Trois approches coexistent. La plus simple compare des mots-clés : on cherche dans l'offre les compétences du CV. Elle est rapide et explicable, mais confond les homonymes et ignore les synonymes. La deuxième s'appuie sur une classification de métiers et de compétences, comme ESCO, la classification multilingue de la Commission européenne~\cite{esco} : elle relie un titre de poste à ses compétences essentielles et optionnelles. La troisième confie la comparaison à un modèle de langage, plus souple, mais coûteuse, difficile à vérifier et dépendante d'un service externe. Khedma combine les deux premières hors ligne et ajoute la troisième quand une clé est disponible.
+\subsection{Matching a CV to an Offer}
+Ranking an offer for a CV amounts to measuring how close they are. Three approaches coexist. The simplest compares keywords: the offer is searched for the CV's skills. It is fast and explainable, but confuses homonyms and ignores synonyms. The second relies on a classification of occupations and skills, such as ESCO, the European Commission's multilingual classification~\cite{esco}: it links a job title to its essential and optional skills. The third entrusts the comparison to a language model, which is more flexible but costly, hard to verify and dependent on an external service. Khedma combines the first two offline and adds the third when a key is available.
 
-\subsection{Outils de suivi et de CV}
-Les tableurs et les tableaux kanban génériques suivent des candidatures, mais ne connaissent pas les offres. Les générateurs de CV mettent en forme un texte que l'utilisateur écrit seul. Aucun de ces outils ne relie l'offre, le CV adapté, la lettre et le rappel de relance.
+\subsection{Tracking and CV Tools}
+Spreadsheets and generic kanban boards track applications, but know nothing about the offers. CV generators format a text that the user writes alone. None of these tools links the offer, the tailored CV, the letter and the follow-up reminder.
 
 \begin{table}[H]
 \centering
-\caption{Comparaison de Khedma avec les familles d'outils existantes}\label{tab:existant}
+\caption{Comparison of Khedma with the existing families of tools}\label{tab:existant}
 \small
 \begin{tabularx}{\linewidth}{@{}Xcccc@{}}
 \toprule
-Fonction & Sites & Collecteurs & Suivi/CV & Khedma\\
+Feature & Sites & Scrapers & Tracking/CV & Khedma\\
 \midrule
-Plusieurs sources en une recherche & non & oui & non & oui\\
-Classement selon le CV & non & non & non & oui\\
-CV et lettre par offre & non & non & partiel & oui\\
-Suivi de candidature et relances & non & non & oui & oui\\
-Données gardées sur l'appareil & non & oui & variable & oui\\
-Fonctionne sans IA externe & oui & oui & variable & oui\\
+Several sources in one search & no & yes & no & yes\\
+Ranking according to the CV & no & no & no & yes\\
+CV and letter per offer & no & no & partial & yes\\
+Application tracking and reminders & no & no & yes & yes\\
+Data kept on the device & no & yes & varies & yes\\
+Works without external AI & yes & yes & varies & yes\\
 \bottomrule
 \end{tabularx}
-\source{analyse des auteurs d'après les sites et dépôts cités~\cite{keejob,tanitjobs,emploitic,jobspy}}
+\source{analysis by the authors based on the cited sites~\cite{keejob,tanitjobs,emploitic}}
 \end{table}
 
-Le tableau~\ref{tab:existant} montre qu'aucune famille ne couvre l'ensemble du parcours. Khedma ne remplace pas les sites d'emploi : il lit leurs pages publiques, comme un lecteur patient, et ajoute le tri et le suivi qui manquent.
+Table~\ref{tab:existant} shows that no family covers the whole journey. Khedma does not replace job sites: it reads their public pages, like a patient reader, and adds the sorting and tracking that are missing.
 
-\section{Démarche de travail}
-Cette section décrit le déroulement du projet, puis les règles de conception que nous nous sommes imposées.
+\section{Working Method}
+This section describes how the project unfolded, then the design rules we set ourselves.
 
-\subsection{Déroulement}
-Nous avons travaillé par incréments courts, avec une version utilisable à chaque étape, plutôt que par une méthode formalisée : nous travaillons en binôme et la liste des besoins a évolué avec les essais. La figure~\ref{fig:commits} montre le rythme réel d'après l'historique Git, avec 234 commits sur neuf semaines. La semaine 43 (19 au 25 octobre) concentre 93 commits : c'est la phase des sources, des formulaires de candidature et des modèles de CV. Les semaines 45 et 47 ne comptent aucun commit.
+\subsection{Progress}
+We worked in short increments, rather than following a formalized method: we work as a pair and the list of requirements evolved with our experiments. Each step ended with a usable version: first the sources, the application forms and the CV templates, then evaluation, tracking and the quality checks.
 
-Nous avons aussi appris en construisant. Nous sommes partis des fondamentaux du développement full-stack, en commençant par la partie serveur : nos acquis en Python et en JavaScript nous ont permis de comprendre rapidement ce que sont une interface de programmation (API), une route, une base de données ou une requête asynchrone, avant d'y brancher l'interface. Ce parcours, du serveur vers l'écran, fut pour nous une expérience très enrichissante.
+We also learned by building. We started from the fundamentals of full-stack development, beginning with the server side: our background in Python and JavaScript let us quickly grasp what an application programming interface (API), a route, a database or an asynchronous request is, before plugging the interface on top. This path, from the server to the screen, was a very enriching experience for us.
 
-\begin{figure}[H]
-\centering
-\begin{tikzpicture}[x=1.15cm,y=0.036cm]
-\foreach \w/\n/\l in {0/6/41,1/38/42,2/93/43,3/39/44,4/0/45,5/3/46,6/0/47,7/37/48,8/18/49}{
-  \fill[black!70] (\w-0.32,0) rectangle (\w+0.32,\n);
-  \node[below,font=\scriptsize] at (\w,0) {S\l};
-  \ifnum\n>0 \node[above,font=\scriptsize] at (\w,\n) {\n}; \fi
-}
-\draw[->] (-0.6,0)--(8.7,0);\draw[->] (-0.6,0)--(-0.6,105);
-\node[font=\scriptsize,rotate=90] at (-1.05,50) {commits par semaine};
-\end{tikzpicture}
-\caption{Commits par semaine, du 7 octobre au 1\textsuperscript{er} décembre 2026}\label{fig:commits}
-\source{historique Git du projet, réalisé par les auteurs}
-\end{figure}
+The main milestones follow the same order. The public LinkedIn search and the import bookmarklet for login-protected sites come first, then the CV templates with automatic one-page fitting, the recruitment-system readers (Flatchr, Gem, Rippling, JobScore), the automatic background scan, the Emploitic reader for Algeria and the Scholarships module. Finally, we fix the ranking of offers outside the candidate's field (section~\ref{sec:defaut}).
 
-Les jalons datés se lisent dans l'historique. Le 13 octobre, la recherche publique sur LinkedIn et le signet d'import pour les sites à connexion apparaissent. Le 21 octobre arrivent les modèles de CV et l'ajustement automatique à une page. Le 23 octobre, les systèmes de recrutement Flatchr, Gem, Rippling et JobScore rejoignent le catalogue, ainsi que la page Contacts. Le 25 octobre, le scan automatique en arrière-plan est ajouté. Le 1\textsuperscript{er} novembre, la lecture d'Emploitic couvre les recherches pour l'Algérie. Le 25 novembre, le module Bourses reçoit son catalogue de programmes et sa liste de flux, et la barre latérale suit désormais l'ordre du parcours. Enfin, le 1\textsuperscript{er} décembre, nous corrigeons le classement des offres hors du domaine du candidat (section~
-ef{sec:defaut}).
-
-\subsection{Règles de conception}
-Trois règles ont guidé les choix techniques dès le départ. Premièrement, l'application lit uniquement des pages publiques : elle respecte le fichier \code{robots.txt} de chaque site, conformément au protocole standard~\cite{rfc9309}, ne se connecte jamais à un compte et n'envoie aucune candidature à la place de l'utilisateur. Deuxièmement, les données restent locales. Troisièmement, l'IA est facultative et sa provenance est toujours indiquée.
+\subsection{Design Rules}
+Three rules guided the technical choices from the start. First, the application reads public pages only: it respects each site's \code{robots.txt} file, in line with the standard protocol~\cite{rfc9309}, never logs into an account and does not submit any application on the user's behalf. Second, data stays local. Third, AI is optional and its provenance is always indicated.
 
 \section*{Conclusion}
 \addcontentsline{toc}{section}{Conclusion}
-Nous avons établi que la recherche de stage souffre de dispersion, de doublons et d'un suivi manuel, et qu'aucune famille d'outils existante ne couvre le parcours complet tout en gardant les données chez l'étudiant. Le chapitre suivant traduit ce constat en besoins, puis en architecture.
+We have established that the internship search suffers from scattering, duplicates and manual tracking, and that no existing family of tools covers the complete journey while keeping the data with the student. The next chapter translates this finding into requirements, then into an architecture.
