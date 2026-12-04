@@ -45,7 +45,11 @@ export interface Backup {
 
 export function exportBackup(): Backup {
   const tables: Record<string, Row[]> = {};
-  for (const t of dataTables()) tables[t] = (db().prepare(`SELECT * FROM ${q(t)}`).all() as Row[]).filter((r) => !secret(t, r));
+  // The CV file's bytes stay out, as the files under data/cv always did: a backup is JSON text.
+  for (const t of dataTables()) tables[t] = (db().prepare(`SELECT * FROM ${q(t)}`).all() as Row[]).filter((r) => !secret(t, r)).map((r) => {
+    if (t === "cv_uploads") delete r.bytes;
+    return r;
+  });
   return { app: "khedma", format: FORMAT, exported_at: new Date().toISOString(), tables };
 }
 

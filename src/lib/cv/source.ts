@@ -1,5 +1,5 @@
 // The user's CV as a first-class source: Markdown from the profile, or the text of the uploaded file.
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { readFileSync, rmSync } from "node:fs";
 import path from "node:path";
 import { db, getProfile, migrate, kvGet, kvSet } from "@/lib/db";
 import { docxToText } from "./docx";
@@ -59,6 +59,8 @@ function ensure() {
        uploaded_at TEXT NOT NULL
      );`,
   );
+  // The file itself lives in the database (a server may have no lasting disk). Older rows still point at data/cv.
+  migrate("profile:003-cv-bytes", "ALTER TABLE cv_uploads ADD COLUMN bytes BLOB");
 }
 
 const extOf = (name: string) => (name.toLowerCase().match(/\.([a-z0-9]+)$/)?.[1] ?? "");
@@ -153,6 +155,8 @@ export function getUpload(index = 0): CvUpload | null {
 }
 
 export function readUploadBytes(u: CvUpload): Uint8Array | null {
+  const r = db().prepare("SELECT bytes FROM cv_uploads WHERE stored_name = ?").get(u.storedName) as { bytes: Uint8Array | null } | undefined;
+  if (r?.bytes) return new Uint8Array(r.bytes);
   try {
     return new Uint8Array(readFileSync(path.join(CV_DIR, path.basename(u.storedName))));
   } catch {
@@ -160,7 +164,7 @@ export function readUploadBytes(u: CvUpload): Uint8Array | null {
   }
 }
 
-/** Store the original file under data/cv (latest + one backup) and its extracted text. Leaves cv_md untouched. */
+/** Store the original file (latest + one backup) and its extracted text. Leaves cv_md untouched. */
 /**
  * `ocrText`: what the browser read from a scanned PDF (lib/cv/ocr.ts). Used only when the file itself has no
  * text layer, so a PDF with real text always wins over OCR.
@@ -186,11 +190,9 @@ export async function saveUploadedCv(fileName: string, bytes: Uint8Array, ocrTex
       .slice(0, 80) || `cv.${ext || "bin"}`;
   const display = path.basename(fileName).replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_").slice(0, 120) || safeBase;
   const stored = `${Date.now()}-${safeBase}`;
-  mkdirSync(CV_DIR, { recursive: true });
-  writeFileSync(path.join(CV_DIR, stored), bytes);
   db()
-    .prepare("INSERT INTO cv_uploads (file_name, stored_name, mime, size, text, uploaded_at) VALUES (?,?,?,?,?,?)")
-    .run(display, stored, MIME[ext] ?? "application/octet-stream", bytes.byteLength, text, new Date().toISOString());
+    .prepare("INSERT INTO cv_uploads (file_name, stored_name, mime, size, text, uploaded_at, bytes) VALUES (?,?,?,?,?,?,?)")
+    .run(display, stored, MIME[ext] ?? "application/octet-stream", bytes.byteLength, text, new Date().toISOString(), bytes);
   // Keep only the latest upload and one backup.
   const old = db().prepare("SELECT id, stored_name FROM cv_uploads ORDER BY id DESC LIMIT -1 OFFSET 2").all() as { id: number; stored_name: string }[];
   for (const o of old) {
