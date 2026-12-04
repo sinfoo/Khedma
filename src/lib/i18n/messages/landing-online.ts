@@ -13,7 +13,7 @@ export const LANDING_ONLINE = {
       staysTitle: "What your account holds",
       staysFile: "In your own database, deleted with the account",
       netText: "The job pages and feeds you ask Khedma to fetch, Turso (where your data is stored), and the AI requests when you set a key.",
-      diagram: { laptop: "Your browser", db: "Your database", local: "khedma-nu.vercel.app" },
+      diagram: { laptop: "Your browser", db: "Your database", local: "khedmatn.vercel.app" },
     },
     faq: {
       free: { q: "Is it free?", a: "Yes. No subscription, no ads. Online you create a free account; the source code is on GitHub if you prefer to run it on your own computer." },
@@ -36,7 +36,7 @@ export const LANDING_ONLINE = {
       staysTitle: "Ce que contient votre compte",
       staysFile: "Dans votre propre base, supprimée avec le compte",
       netText: "Les pages d'offres et les flux que vous demandez à Khedma de lire, Turso (où vos données sont stockées), et les requêtes IA si vous ajoutez une clé.",
-      diagram: { laptop: "Votre navigateur", db: "Votre base", local: "khedma-nu.vercel.app" },
+      diagram: { laptop: "Votre navigateur", db: "Votre base", local: "khedmatn.vercel.app" },
     },
     faq: {
       free: { q: "C'est gratuit ?", a: "Oui. Pas d'abonnement, pas de publicité. En ligne, vous créez un compte gratuit ; le code source est sur GitHub si vous préférez le lancer sur votre ordinateur." },
