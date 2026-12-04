@@ -132,7 +132,7 @@ export default defineMessages({
       netTitle: "What touches the Internet",
       netText: "The job pages and feeds you ask Khedma to fetch, and the AI requests when you set a key.",
       voiceNote: "Voice answers in the coach use your browser's speech recognition; some browsers (such as Chrome) process the audio on their servers. The keyboard is always available.",
-      diagram: { laptop: "Your laptop", app: "Khedma", db: "SQLite", ai: "Offline engine", aiSub: "built in", net: "Internet", netNote: "public offers, and the AI if you set a key", local: "localhost" },
+      diagram: { laptop: "Your laptop", app: "Khedma", db: "SQLite", ai: "Offline engine", aiSub: "built in", net: "Internet", netNote: "public offers, and the AI if you set a key", local: "localhost:3000" },
     },
     faq: {
       kicker: "FAQ",
@@ -388,7 +388,7 @@ export default defineMessages({
       netTitle: "Ce qui touche Internet",
       netText: "Les pages d'offres et les flux que vous demandez à Khedma de récupérer, et les requêtes d'IA si vous avez mis une clé.",
       voiceNote: "Les réponses vocales du coach utilisent la reconnaissance vocale du navigateur ; certains navigateurs (comme Chrome) traitent l'audio sur leurs serveurs. Le clavier reste toujours disponible.",
-      diagram: { laptop: "Votre laptop", app: "Khedma", db: "SQLite", ai: "Moteur hors ligne", aiSub: "intégré", net: "Internet", netNote: "offres publiques, et l'IA si vous avez mis une clé", local: "localhost" },
+      diagram: { laptop: "Votre laptop", app: "Khedma", db: "SQLite", ai: "Moteur hors ligne", aiSub: "intégré", net: "Internet", netNote: "offres publiques, et l'IA si vous avez mis une clé", local: "localhost:3000" },
     },
     faq: {
       kicker: "FAQ",

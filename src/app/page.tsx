@@ -248,7 +248,7 @@ export default async function Landing() {
                 </figcaption>
                 <div className="grid grid-cols-1 items-center gap-2 sm:grid-cols-[1fr_auto_1fr_auto_1fr]">
                   {[
-                    { icon: <Logo size={22} />, name: L.privacy.diagram.app, sub: `${L.privacy.diagram.local}:3000` },
+                    { icon: <Logo size={22} />, name: L.privacy.diagram.app, sub: L.privacy.diagram.local },
                     { icon: <Database size={20} aria-hidden="true" className="text-accent-text" />, name: L.privacy.diagram.db, sub: "khedma.db" },
                     { icon: <Cpu size={20} aria-hidden="true" className="text-saffron" />, name: L.privacy.diagram.ai, sub: L.privacy.diagram.aiSub },
                   ].flatMap((n, i) => [
