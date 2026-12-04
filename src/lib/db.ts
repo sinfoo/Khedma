@@ -123,8 +123,6 @@ export function db(): DatabaseSync {
   mkdirSync(path.dirname(DB_PATH), { recursive: true });
   const d = new DatabaseSync(DB_PATH);
   d.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;"); // wait for another process (dev + start) instead of failing at once
-  // Accent- and case-insensitive search: SQL `fold(col) LIKE fold(query)`.
-  d.function("fold", { deterministic: true }, (s) => fold(String(s ?? "")));
   d.exec(SCHEMA);
   globalThis.__khedmaDb = d; // set first: migrations call db() themselves
   try {
@@ -438,14 +436,9 @@ export interface JobWithMeta extends Job {
   application: Application | null;
 }
 
-export function listJobs(opts: { q?: string; type?: string; archived?: boolean } = {}): JobWithMeta[] {
+export function listJobs(opts: { type?: string; archived?: boolean } = {}): JobWithMeta[] {
   const where: string[] = ["archived = ?"];
   const args: (string | number)[] = [opts.archived ? 1 : 0];
-  if (opts.q) {
-    where.push("(fold(title) LIKE ? OR fold(company) LIKE ? OR fold(location) LIKE ? OR fold(tags) LIKE ?)");
-    const like = `%${fold(opts.q)}%`;
-    args.push(like, like, like, like);
-  }
   if (opts.type) {
     where.push("type = ?");
     args.push(opts.type);
