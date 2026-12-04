@@ -1,6 +1,15 @@
 # Khedma hosted on Vercel, with paid access: design
 
-Date: 2026-12-04. Status: awaiting owner approval.
+Date: 2026-12-04. Status: approved by the owner on 2026-12-04 with the two changes below.
+
+## Changes at approval
+
+1. **Launch is free.** The "Pricing and payment" section and delivery step 4 are deferred until the owner decides to sell (selling requires the Vercel Pro plan). Until then: no paid state, the private database is created at the first sign-in with a confirmed e-mail address, and when the Turso plan has no database left, sign-up shows a "registrations are full" page.
+2. **Accounts use e-mail and password.** Sign-up, sign-in, e-mail confirmation and password reset, each with its own page in the app's design and languages. This replaces the Google and GitHub sign-in described under "Accounts"; those providers may be added later. Consequences:
+   - The shared database holds the authentication library's tables (users, sessions, verification tokens). Passwords are stored only as salted hashes by the library, never by Khedma's own code.
+   - The tenant key is the library's stable user id. An account opens the app only after its e-mail address is confirmed.
+   - Confirmation and reset mails are sent through a transactional mail service (Resend). Sending to arbitrary addresses requires a domain the owner controls and verifies with that service, so a custom domain becomes an owner task before accounts open.
+   - Sign-up, sign-in and reset requests are rate-limited per address, and their answers never reveal whether an e-mail address has an account.
 
 ## Intent
 
