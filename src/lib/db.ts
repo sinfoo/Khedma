@@ -15,6 +15,7 @@ import {
 } from "./types";
 import { stripHidden } from "./ai/text";
 import { fold } from "./sources/classify";
+import { HOSTED } from "./hosted";
 
 const DATA_DIR = process.env.KHEDMA_DATA ?? path.join(process.cwd(), "data");
 const DB_PATH = process.env.KHEDMA_DB ?? path.join(DATA_DIR, "khedma.db");
@@ -117,6 +118,8 @@ declare global {
 
 export function db(): DatabaseSync {
   if (globalThis.__khedmaDb) return globalThis.__khedmaDb;
+  // A public server has no per-person database yet, and one shared file would mix everyone's data: refuse.
+  if (HOSTED) throw new Error("Khedma online has no database yet");
   mkdirSync(path.dirname(DB_PATH), { recursive: true });
   const d = new DatabaseSync(DB_PATH);
   d.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;"); // wait for another process (dev + start) instead of failing at once

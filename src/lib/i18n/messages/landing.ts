@@ -257,6 +257,14 @@ export default defineMessages({
       home: "Back to home",
       app: "Open Khedma",
     },
+    soon: {
+      metaTitle: "Khedma online opens soon",
+      kicker: "Online version",
+      title: "Khedma online opens soon.",
+      text: "Sign-in and a private space for each person are being built. Today Khedma runs on your own computer, free and with no account.",
+      guide: "Read the guide",
+      github: "Get it on GitHub",
+    },
   },
   fr: {
     nav: {
@@ -512,6 +520,14 @@ export default defineMessages({
       text: "La page que vous cherchez n'existe pas, ou elle a déménagé.",
       home: "Retour à l'accueil",
       app: "Ouvrir Khedma",
+    },
+    soon: {
+      metaTitle: "Khedma en ligne ouvre bientôt",
+      kicker: "Version en ligne",
+      title: "Khedma en ligne ouvre bientôt.",
+      text: "La connexion et un espace privé pour chaque personne sont en cours de construction. Aujourd'hui, Khedma fonctionne sur votre ordinateur, gratuitement et sans compte.",
+      guide: "Lire le guide",
+      github: "Voir sur GitHub",
     },
   },
 });
