@@ -8,6 +8,6 @@ test("online, with no signed-in account, there is no tenant and no database", as
   const { tenant, sessionUser } = await import("./accounts");
   const { db } = await import("./db");
   assert.equal(sessionUser(), null);
-  assert.throws(() => tenant(), /not-signed-in/);
-  assert.throws(() => db(), /not-signed-in/);
+  assert.throws(() => tenant(), /NEXT_REDIRECT/);
+  assert.throws(() => db(), /NEXT_REDIRECT/);
 });

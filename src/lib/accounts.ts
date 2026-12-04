@@ -1,5 +1,6 @@
 // Who is asking, online. Accounts live in the "core" Turso database; each account's own data in database `u-<id>`.
 // Server only. On a laptop (local mode) there are no accounts and the tenant is always "local".
+import { redirect } from "next/navigation";
 import { workUnitAsyncStorage } from "next/dist/server/app-render/work-unit-async-storage.external";
 import { HOSTED } from "./hosted";
 import { SESSION_COOKIE, readSession } from "./auth";
@@ -49,11 +50,14 @@ export function sessionUser(): string | null {
   return id;
 }
 
-/** "local" on a laptop; the signed-in account online. Online with nobody signed in, it throws: no data without an account. */
+/**
+ * "local" on a laptop; the signed-in account online. Online with nobody signed in (or a session ended by a password
+ * reset or a deleted account), it redirects to sign-in, which also stops whatever was about to read data.
+ */
 export function tenant(): string {
   if (!HOSTED) return "local";
   const id = sessionUser();
-  if (!id) throw new Error("not-signed-in");
+  if (!id) redirect("/login");
   return id;
 }
 

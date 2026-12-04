@@ -13,6 +13,8 @@ export function AuthForm({ mode }: { mode: keyof typeof ACTIONS }) {
   const { t } = useT();
   const A = t.auth2;
   const [state, action, pending] = useActionState<AuthResult, FormData>(ACTIONS[mode], null);
+  // Controlled: React resets a form after its action runs, and a wrong password must not cost the address too.
+  const [email, setEmail] = useState("");
   if (state?.recovery) return <RecoveryCode code={state.recovery} />;
   const err = state?.error ? A.errors[state.error] : null;
   const submit = mode === "signin" ? A.signin.submit : mode === "signup" ? A.signup.submit : A.reset.submit;
@@ -25,7 +27,7 @@ export function AuthForm({ mode }: { mode: keyof typeof ACTIONS }) {
       )}
       <div>
         <label className="label" htmlFor="auth-email">{A.email}</label>
-        <input id="auth-email" name="email" type="email" required autoComplete={mode === "signup" ? "email" : "username"} className="input" maxLength={254} />
+        <input id="auth-email" name="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete={mode === "signup" ? "email" : "username"} className="input" maxLength={254} />
       </div>
       {mode === "reset" && (
         <div>
