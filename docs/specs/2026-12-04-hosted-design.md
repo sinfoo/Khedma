@@ -8,8 +8,13 @@ Date: 2026-12-04. Status: approved by the owner on 2026-12-04 with the two chang
 2. **Accounts use e-mail and password.** Sign-up, sign-in, e-mail confirmation and password reset, each with its own page in the app's design and languages. This replaces the Google and GitHub sign-in described under "Accounts"; those providers may be added later. Consequences:
    - The shared database holds the authentication library's tables (users, sessions, verification tokens). Passwords are stored only as salted hashes by the library, never by Khedma's own code.
    - The tenant key is the library's stable user id. An account opens the app only after its e-mail address is confirmed.
-   - Confirmation and reset mails are sent through a transactional mail service (Resend). Sending to arbitrary addresses requires a domain the owner controls and verifies with that service, so a custom domain becomes an owner task before accounts open.
    - Sign-up, sign-in and reset requests are rate-limited per address, and their answers never reveal whether an e-mail address has an account.
+3. **No e-mail at all** (owner, 2026-12-04): no confirmation mail, no mail service, the address stays `*.vercel.app`. Consequences:
+   - The e-mail address is only a login name; it is never verified.
+   - Password reset uses a one-time recovery code shown once at sign-up (and again after each reset). Losing both password and code locks the account; the owner can delete it on request.
+   - Accounts and sessions are Khedma's own code on Node's crypto (scrypt, HMAC-signed cookie), not an authentication library: with no providers and no mail, a library adds an adapter and tables for nothing.
+   - Without confirmation, bots can sign up freely, so a user's private database is created at their first write, not at sign-up, and sign-up is rate-limited per IP address.
+   - `db()` stays synchronous: it reads the session cookie through Next's request store and opens the user's database with the synchronous `libsql` driver as an embedded replica, so the 290 call sites do not change. To be proven on a Vercel preview before relying on it; fallback is the asynchronous rewrite described below.
 
 ## Intent
 
