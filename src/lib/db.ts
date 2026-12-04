@@ -17,7 +17,7 @@ import { stripHidden } from "./ai/text";
 import { fold } from "./sources/classify";
 import { HOSTED } from "./hosted";
 import { tenant, userDb } from "./accounts";
-import { replica } from "./turso";
+import { tursoDb } from "./turso";
 
 const DATA_DIR = process.env.KHEDMA_DATA ?? path.join(process.cwd(), "data");
 const DB_PATH = process.env.KHEDMA_DB ?? path.join(DATA_DIR, "khedma.db");
@@ -128,7 +128,7 @@ const ready = new WeakSet<object>();
 export function db(): DatabaseSync {
   let d: DatabaseSync;
   if (HOSTED) {
-    d = replica(userDb(tenant()));
+    d = tursoDb(userDb(tenant()));
   } else {
     if (!globalThis.__khedmaDb) {
       mkdirSync(path.dirname(DB_PATH), { recursive: true });

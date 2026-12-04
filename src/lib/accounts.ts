@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { workUnitAsyncStorage } from "next/dist/server/app-render/work-unit-async-storage.external";
 import { HOSTED } from "./hosted";
 import { SESSION_COOKIE, readSession } from "./auth";
-import { replica } from "./turso";
+import { tursoDb } from "./turso";
 
 const CORE_SCHEMA = `
 CREATE TABLE IF NOT EXISTS accounts (
@@ -20,7 +20,7 @@ CREATE INDEX IF NOT EXISTS attempts_by_ip ON attempts (ip, kind, at);`;
 
 let coreReady = false;
 export function core() {
-  const d = replica("core");
+  const d = tursoDb("core");
   if (!coreReady) {
     d.exec(CORE_SCHEMA);
     coreReady = true;
