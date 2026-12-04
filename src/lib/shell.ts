@@ -1,4 +1,5 @@
 import { db, getProfile, stats } from "./db";
+import { HOSTED } from "./hosted";
 import { getEngine } from "./ai";
 import { getWeeklyGoal, weekAgenda, weeklyCounts } from "./repo/insights";
 import { drillStates } from "./repo/coach";
@@ -16,6 +17,8 @@ export interface ShellData {
   goal: { done: number; target: number };
   week: { due: number };
   badges: Partial<Record<NavBadgeKey, { n: number; tone: "accent" | "saffron" | "danger" | "muted" }>>;
+  /** Online: the account link (sign out, delete) shows. */
+  hosted: boolean;
 }
 
 const initialsOf = (name: string) =>
@@ -56,6 +59,7 @@ export async function getShellData(): Promise<ShellData> {
 
   const label = engine.label.replace("claude:", "Claude ");
   return {
+    hosted: HOSTED,
     name: profile.name,
     initials: initialsOf(profile.name),
     strength: profileStrength(profile),

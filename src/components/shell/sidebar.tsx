@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useId, useSyncExternalStore } from "react";
-import { PanelLeftClose, PanelLeftOpen, Settings } from "lucide-react";
+import { CircleUser, PanelLeftClose, PanelLeftOpen, Settings } from "lucide-react";
 import { useT } from "@/lib/i18n/client";
 import { fmt } from "@/lib/i18n/dict";
 import { Logo } from "@/components/logo";
@@ -208,6 +208,17 @@ export function Sidebar({ data }: { data: ShellData }) {
           <span className="rail-hide flex-1 whitespace-nowrap">{s.nav.settings}</span>
           <span className="rail-hide whitespace-nowrap text-[0.68rem] text-muted">{s.settingsHint}</span>
         </Link>
+        {data.hosted && (
+          <Link
+            href="/app/account"
+            title={t.auth2.account.title}
+            aria-current={path === "/app/account" ? "page" : undefined}
+            className="group flex items-center gap-2.5 rounded-[10px] px-2.5 py-2 text-sm font-medium text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink aria-[current=page]:bg-accent-soft aria-[current=page]:font-semibold aria-[current=page]:text-ink"
+          >
+            <CircleUser size={17} aria-hidden="true" className="shrink-0 text-muted group-hover:text-ink" />
+            <span className="rail-hide flex-1 whitespace-nowrap">{t.auth2.account.title}</span>
+          </Link>
+        )}
       </div>
     </aside>
   );

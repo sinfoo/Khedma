@@ -5,6 +5,8 @@ const nextConfig: NextConfig = {
   distDir: process.env.NEXT_DIST_DIR || ".next",
   // Dev logs every Server Function call with its arguments; API keys saved in Settings must never reach the terminal.
   logging: { serverFunctions: false },
+  // Native driver for the online databases: loaded from node_modules at run time, never bundled.
+  serverExternalPackages: ["libsql"],
   // Baseline hardening. Frames only from Khedma itself (the CV and letter previews are same-origin iframes).
   // ponytail: no script-src yet; Next's inline scripts and the OCR/PDF workers need nonces, a separate change.
   async headers() {
