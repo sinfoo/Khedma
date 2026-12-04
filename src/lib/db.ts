@@ -16,6 +16,8 @@ import {
 import { stripHidden } from "./ai/text";
 import { fold } from "./sources/classify";
 import { HOSTED } from "./hosted";
+import { tenant, userDb } from "./accounts";
+import { replica } from "./turso";
 
 const DATA_DIR = process.env.KHEDMA_DATA ?? path.join(process.cwd(), "data");
 const DB_PATH = process.env.KHEDMA_DB ?? path.join(DATA_DIR, "khedma.db");
@@ -116,35 +118,51 @@ declare global {
   var __khedmaDb: DatabaseSync | undefined;
 }
 
+/** Handles whose schema is in place (online: one per user database). */
+const ready = new WeakSet<object>();
+
+/**
+ * The database of whoever is asking: the local file on a laptop, the signed-in user's own database online
+ * (throws when nobody is signed in, so no page, action or route reaches data without an account).
+ */
 export function db(): DatabaseSync {
-  if (globalThis.__khedmaDb) return globalThis.__khedmaDb;
-  // A public server has no per-person database yet, and one shared file would mix everyone's data: refuse.
-  if (HOSTED) throw new Error("Khedma online has no database yet");
-  mkdirSync(path.dirname(DB_PATH), { recursive: true });
-  const d = new DatabaseSync(DB_PATH);
-  d.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;"); // wait for another process (dev + start) instead of failing at once
+  let d: DatabaseSync;
+  if (HOSTED) {
+    d = replica(userDb(tenant()));
+  } else {
+    if (!globalThis.__khedmaDb) {
+      mkdirSync(path.dirname(DB_PATH), { recursive: true });
+      const f = new DatabaseSync(DB_PATH);
+      f.exec("PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;"); // wait for another process (dev + start) instead of failing at once
+      globalThis.__khedmaDb = f;
+    }
+    d = globalThis.__khedmaDb;
+  }
+  if (ready.has(d)) return d;
+  d.exec("PRAGMA foreign_keys = ON;");
   d.exec(SCHEMA);
-  globalThis.__khedmaDb = d; // set first: migrations call db() themselves
+  ready.add(d); // set first: migrations call db() themselves
   try {
     runCoreMigrations(d);
   } catch (e) {
-    globalThis.__khedmaDb = undefined; // a half-migrated handle must not be served to the next caller
-    d.close();
+    ready.delete(d); // a half-migrated handle must not be served as ready to the next caller
+    migrated.delete(d);
     throw e;
   }
   return d;
 }
 
-/** Migration ids known applied in this process: feature modules ask before nearly every query, and the lookup cost 0.15 ms each time. */
-const migrated = new Set<string>();
+/** Migration ids known applied, per handle: feature modules ask before nearly every query, and the lookup cost 0.15 ms each time. */
+const migrated = new WeakMap<object, Set<string>>();
 
 /**
  * Run a schema change exactly once, keyed by a unique id ("offers:001-starred").
  * Feature modules call this lazily before their first query; it is cheap after the first run.
  */
 export function migrate(id: string, sql: string): void {
-  if (migrated.has(id)) return;
   const d = db();
+  const done = migrated.get(d) ?? migrated.set(d, new Set()).get(d)!;
+  if (done.has(id)) return;
   d.exec("CREATE TABLE IF NOT EXISTS _migrations (id TEXT PRIMARY KEY, applied_at TEXT NOT NULL DEFAULT (datetime('now')))");
   if (!d.prepare("SELECT 1 FROM _migrations WHERE id = ?").get(id)) {
     d.exec("BEGIN");
@@ -157,7 +175,7 @@ export function migrate(id: string, sql: string): void {
       throw e;
     }
   }
-  migrated.add(id);
+  done.add(id);
 }
 
 /** Stored settings over the defaults. Any engine choice other than "offline" (older ones included) means "auto". */
