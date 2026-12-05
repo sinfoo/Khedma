@@ -8,24 +8,21 @@ The only actor in the system is the student. Khedma has no administrator role: e
 
 \begin{figure}[H]
 \centering
-\begin{tikzpicture}[font=\small,uc/.style={ellipse,draw,minimum height=0.75cm,inner sep=2pt,align=center},node distance=0.35cm]
-\draw (0,-0.3) rectangle (11.4,6.9);
-\node[anchor=north west,font=\scriptsize\bfseries] at (0.1,6.85) {Khedma};
-\node[draw,rectangle,minimum width=1.5cm] (act) at (-1.6,3.3) {Student};
-\node[uc] (a) at (3.0,6.1) {Import a CV\\(PDF, DOCX, OCR)};
-\node[uc] (b) at (3.0,4.7) {Scan the sources};
-\node[uc] (c) at (3.0,3.3) {Browse and rank\\the offers};
-\node[uc] (d) at (3.0,1.9) {Assess the fit};
-\node[uc] (e) at (3.0,0.5) {Track the application\\pipeline};
-\node[uc] (f) at (8.1,5.4) {Tailor CV\\and letter};
-\node[uc] (g) at (8.1,3.7) {Prepare for\\the interview};
-\node[uc] (h) at (8.1,2.0) {Export the\\data};
-\foreach \x in {a,b,c,d,e} \draw (act)--(\x);
-\draw[-{Stealth},dashed] (f)--(d) node[midway,above,font=\scriptsize]{“include”};
-\draw[-{Stealth},dashed] (g)--(e) node[midway,above,font=\scriptsize,sloped]{“extend”};
-\draw (act)--(h);
-\draw (act) to[bend left=12] (f);
-\draw (act) to[bend right=6] (g);
+\begin{tikzpicture}[font=\small,uc/.style={ellipse,draw,minimum height=1.05cm,minimum width=4.1cm,inner sep=1.5pt,align=center}]
+\draw (1.6,-0.8) rectangle (12.4,8.5);
+\node[anchor=north west,font=\small\bfseries] at (1.75,8.4) {Khedma};
+\node[draw,rectangle,minimum width=1.6cm,minimum height=0.8cm] (act) at (-0.6,3.5) {Student};
+\node[uc] (a) at (4.4,7.0) {Import a CV\\(PDF, DOCX, OCR)};
+\node[uc] (b) at (4.4,5.6) {Scan the sources};
+\node[uc] (c) at (4.4,4.2) {Browse and rank\\the offers};
+\node[uc] (f) at (4.4,2.8) {Tailor CV and letter};
+\node[uc] (e) at (4.4,1.4) {Track the application\\pipeline};
+\node[uc] (h) at (4.4,0.0) {Export the data};
+\node[uc,minimum width=3.3cm] (d) at (10.3,2.8) {Assess the fit};
+\node[uc,minimum width=3.3cm] (g) at (10.3,1.4) {Prepare for\\the interview};
+\foreach \x in {a,b,c,f,e,h} \draw (act.east)--(\x.west);
+\draw[-{Stealth},dashed] (f)--(d) node[midway,above,font=\scriptsize]{«include»};
+\draw[-{Stealth},dashed] (g)--(e) node[midway,above,font=\scriptsize]{«extend»};
 \end{tikzpicture}
 \caption{Khedma use case diagram}\label{fig:usecase}
 \source{produced by the authors}
