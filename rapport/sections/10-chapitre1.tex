@@ -12,9 +12,9 @@ A student targeting Tunisia browses sites such as Keejob~\cite{keejob}, Tanitjob
 The search is repeated every week with the same keywords, and the results are mixed: duplicates across sites, closed postings, ambiguous titles. We noted a typical case during testing. With a computer science and artificial intelligence CV, the first version of the ranking put an “Electrical R\&D Engineer” internship at the top. The word “engineer” was enough to validate the title, and neither the field nor the skills came into play. We come back to this flaw and its correction in chapter~3.
 
 \subsection{Problem Statement}
-The search is therefore slow and unreliable, and preparing an application (tailored CV, letter, form, follow-up) adds manual work that nothing tracks. Online solutions raise a second problem: they require an account and receive the CV, that is, complete personal data. This choice is questionable for a student who does not know who will read that data. Kleppmann and his co-authors argue in this respect for “local-first” software, where users keep control of their data on their own device~\cite{localfirst}.
+The search is therefore slow and unreliable, and preparing an application (tailored CV, letter, form, follow-up) adds manual work that nothing tracks. Online solutions raise a second problem: they receive the CV, that is, complete personal data, and the student knows neither who will read it nor how to erase it. Kleppmann and his co-authors argue in this respect for “local-first” software, where users keep control of their data on their own device~\cite{localfirst}. We keep that goal of control: one database per student, exportable and erasable.
 
-We state the problem as follows: how can we design a tool that automates the collection, sorting and tracking of offers for an engineering student, while keeping their data on their own machine, respecting the rules of the sites consulted, and remaining useful without a paid AI service?
+We state the problem as follows: how can we design a tool that automates the collection, sorting and tracking of offers for an engineering student, while leaving them in control of their data, respecting the rules of the sites consulted, and remaining useful without a paid AI service?
 
 \subsection{Objectives}
 We set five objectives, each verifiable in the application:
@@ -23,7 +23,7 @@ We set five objectives, each verifiable in the application:
 \item remove duplicates, detect closed offers and flag suspicious postings;
 \item rank each offer according to the CV, giving the reasons for the score;
 \item produce a CV and a letter without invented information, then track the application from submission to reply;
-\item remain usable offline, without an account, with exportable data.
+\item keep each student's data private, exportable and erasable, and remain usable without an AI key.
 \end{itemize}
 
 \section{Review of Existing Solutions}
@@ -53,7 +53,7 @@ Several sources in one search & no & yes & no & yes\\
 Ranking according to the CV & no & no & no & yes\\
 CV and letter per offer & no & no & partial & yes\\
 Application tracking and reminders & no & no & yes & yes\\
-Data kept on the device & no & yes & varies & yes\\
+Data under the user's control & no & yes & varies & yes\\
 Works without external AI & yes & yes & varies & yes\\
 \bottomrule
 \end{tabularx}
@@ -73,7 +73,7 @@ We also learned by building. We started from the fundamentals of full-stack deve
 The main milestones follow the same order. The public LinkedIn search and the import bookmarklet for login-protected sites come first, then the CV templates with automatic one-page fitting, the recruitment-system readers (Flatchr, Gem, Rippling, JobScore), the automatic background scan, the Emploitic reader for Algeria and the Scholarships module. Finally, we fix the ranking of offers outside the candidate's field (section~\ref{sec:defaut}).
 
 \subsection{Design Rules}
-Three rules guided the technical choices from the start. First, the application reads public pages only: it respects each site's \code{robots.txt} file, in line with the standard protocol~\cite{rfc9309}, never logs into an account and does not submit any application on the user's behalf. Second, data stays local. Third, AI is optional and its provenance is always indicated.
+Three rules guided the technical choices from the start. First, the application reads public pages only: it respects each site's \code{robots.txt} file, in line with the standard protocol~\cite{rfc9309}, never logs into an account and does not submit any application on the user's behalf. Second, each student's data stays private and under their control. Third, AI is optional and its provenance is always indicated.
 
 \section*{Conclusion}
 \addcontentsline{toc}{section}{Conclusion}

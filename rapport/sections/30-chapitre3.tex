@@ -147,7 +147,7 @@ A coach offers questions in French and English, timed mock interviews with score
 We validated the system through automated tests, through use on a demonstration profile and through a source check.
 
 \subsection{Automated tests}
-The unit test suite has 419 tests across 77 files; all pass (command \code{npm test}). They cover filtering, scoring, connectors on recorded responses, and document generation and export. Table~\ref{tab:tests} breaks them down by domain.
+The unit test suite has 430 tests across 80 files; all pass (command \code{npm test}). They cover filtering, scoring, connectors on recorded responses, and document generation and export. Table~\ref{tab:tests} breaks them down by domain.
 
 \begin{table}[H]
 \centering
@@ -160,7 +160,7 @@ Domain & Files & Domain & Files\\
 Source connectors & 13 & AI engine and rules & 8\\
 Core (filter, score, geography) & 12 & Search and keywords & 4\\
 Data access & 9 & Applications & 4\\
-CV (import, export, checks) & 8 & Other (coach, reports, companies\ldots) & 19\\
+CV (import, export, checks) & 8 & Other (accounts, coach, reports\ldots) & 22\\
 \bottomrule
 \end{tabular}
 \source{repository tree, from \code{find src -name "*.test.ts"}}
@@ -189,7 +189,7 @@ Before freezing the report, we put the application through a four-angle audit th
 \retenir{Unit tests verify what we thought to test; an audit from independent angles finds what we did not think to look at. We kept every fixed defect as a test so that it does not come back.}
 
 \subsection{Observed limits}
-We note the following limits. At the last source check (\code{npm run check:sources}), six connectors failed: \code{jobsch}, \code{jobup}, \code{personio}, \code{bamboohr}, \code{join} and \code{studysmarter}, either because the site changed or because it blocks automated access, which we do not circumvent. For the two Swiss sites, the application now reports “layout changed” instead of a silent “0 postings”. The ranking has not been measured on a set of postings annotated by students; its weights therefore remain assumptions. Evaluation by an online model has not been measured at scale: the application works without a key, and the figures in this report come from the offline computation. Finally, the application is single-user; a few classmates tried it and gave us feedback, but it has not undergone a systematic usability study.
+We note the following limits. At the last source check (\code{npm run check:sources}), six connectors failed: \code{jobsch}, \code{jobup}, \code{personio}, \code{bamboohr}, \code{join} and \code{studysmarter}, either because the site changed or because it blocks automated access, which we do not circumvent. For the two Swiss sites, the application now reports “layout changed” instead of a silent “0 postings”. The ranking has not been measured on a set of postings annotated by students; its weights therefore remain assumptions. Evaluation by an online model has not been measured at scale: the application works without a key, and the figures in this report come from the offline computation. Finally, accounts are recent: with an account, the automatic background scan and the browser extension are not available yet, and both still require running Khedma on one's own computer. A few classmates tried it and gave us feedback, but the application has not undergone a systematic usability study.
 
 \section*{Conclusion}
 \addcontentsline{toc}{section}{Conclusion}

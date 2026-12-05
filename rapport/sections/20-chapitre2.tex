@@ -4,7 +4,7 @@
 This chapter turns the objectives into precise requirements, and then into design choices. We list the functional and non-functional requirements, present the architecture and the technologies we selected together with the reasons for each choice, and then describe the data model and the role of artificial intelligence in the system.
 
 \section{Requirements analysis}
-The only actor in the system is the student. Khedma has no accounts and no administrator role, since the application runs on the student's own machine. The use case diagram in figure~\ref{fig:usecase} follows the UML (\emph{Unified Modeling Language}) notation~\cite{uml}.
+The only actor in the system is the student. Khedma has no administrator role: each student signs in to a private account, or runs the application on their own machine with no account at all. The use case diagram in figure~\ref{fig:usecase} follows the UML (\emph{Unified Modeling Language}) notation~\cite{uml}.
 
 \begin{figure}[H]
 \centering
@@ -86,9 +86,9 @@ We adopted the requirements of table~\ref{tab:nfr}, organized according to the q
 \toprule
 Characteristic & Requirement in Khedma\\
 \midrule
-Confidentiality & CVs and offers are stored only in \code{data/}; the AI key is neither logged nor exported.\\
+Confidentiality & CVs and offers are stored only in the student's own database; passwords are kept as salted hashes; the AI key is neither logged nor exported.\\
 Reliability & A failing source does not stop the scan; a failed request does not raise an exception; a backup precedes any reset.\\
-Efficiency & Requests with a 10~s timeout, a 10-minute local cache, and at most 20 detail pages per scan.\\
+Efficiency & Requests with a 10~s timeout, a 10-minute cache, and at most 20 detail pages per scan.\\
 Usability & French and English interface, light and dark themes, a four-step flow visible during the scan.\\
 Accessibility & Automatic page checks with axe in the end-to-end tests.\\
 Portability & A single prerequisite: Node.js 22.13 or later.\\
@@ -101,14 +101,14 @@ Portability & A single prerequisite: Node.js 22.13 or later.\\
 We present the layered architecture, then justify each technology by the need it serves.
 
 \subsection{Overall architecture}
-Khedma is a single Next.js application. The pages and components run in the browser or on the server, and a small set of \code{/api} routes handles scanning, CV import, exports, and backups. The server reads and writes the SQLite database and, when needed, calls the job sites and the AI. The browser never accesses an external source directly. Figure~\ref{fig:archi} summarizes these layers.
+Khedma is a single Next.js application. The pages and components run in the browser or on the server, and a small set of \code{/api} routes handles scanning, CV import, exports, and backups. The server reads and writes the student's database and, when needed, calls the job sites and the AI. The browser never accesses an external source directly. Figure~\ref{fig:archi} summarizes these layers.
 
 \begin{figure}[H]
 \centering
 \begin{tikzpicture}[font=\small,box/.style={draw,rectangle,minimum height=0.9cm,align=center,inner sep=4pt},node distance=0.55cm and 0.9cm,>={Stealth}]
 \node[box,minimum width=3.2cm] (ui) {React interface\\(pages, components)};
 \node[box,right=of ui,minimum width=3.4cm] (api) {Next.js server\\(actions, API routes)};
-\node[box,right=of api,minimum width=3.0cm] (db) {SQLite database\\\code{data/khedma.db}};
+\node[box,right=of api,minimum width=3.0cm] (db) {SQLite database\\one per student};
 \node[box,below=of api,minimum width=3.4cm] (core) {Business core\\filter, score, CV, export};
 \node[box,below=of ui,minimum width=3.2cm] (src) {Connectors\\51 sources};
 \node[box,below=of db,minimum width=3.0cm,dashed] (ia) {AI engine\\(optional)};
@@ -133,7 +133,7 @@ Table~\ref{tab:tech} matches each technology with the reason for its selection.
 Technology & Reason for the choice\\
 \midrule
 Next.js~16~\cite{nextjs} and React~19~\cite{react} & Interface and server in a single TypeScript project; server actions that avoid writing an API for every form.\\
-SQLite~\cite{sqlite} via \code{node:sqlite}~\cite{nodesqlite} & A single database in one file, with no server to install, suited to a single user; no native dependency to compile.\\
+SQLite~\cite{sqlite} via \code{node:sqlite}~\cite{nodesqlite} & One database per student, in a single file on a personal computer; the same SQL runs unchanged on a hosted libSQL database behind an account.\\
 WAL mode~\cite{sqlitewal} & Reads during a write: the interface stays responsive during a scan.\\
 Tesseract.js~\cite{tesseract} and PDF.js & Scanned CVs are read in the browser: the file never leaves the computer.\\
 Anthropic Messages API~\cite{anthropic} & Optional AI engine, called through a plain HTTP request, with no additional library.\\
@@ -142,7 +142,7 @@ Playwright~\cite{playwright} and axe & End-to-end tests and accessibility checks
 \end{tabularx}
 \end{table}
 
-The choice of SQLite follows directly from the “local data” constraint. The SQLite documentation recommends it for single-user applications and local data files~\cite{sqlitewhen}, which describes our case. In return, the application cannot be shared among several users, a limitation we accept.
+The choice of SQLite follows directly from the data-control constraint. The SQLite documentation recommends it for single-user applications and local data files~\cite{sqlitewhen}. We kept that model when we opened the application to several students: instead of one shared database with a user column, each account has its own database, so a request can never read another student's rows through a forgotten filter. In return, nothing is shared between users, a limitation we accept.
 
 \section{Data model}
 The database has 27 tables, not counting the migrations table, grouped into a few sets. The offers (\code{jobs}) hold every posting, and \code{job\_sightings} links a duplicate key to the addresses where the offer was seen. The evaluations (\code{evaluations}) store the scores together with the engine that produced them. The applications (\code{applications}, \code{apply\_packs}, \code{reminders}, \code{interviews}) carry the tracking. The profile (\code{profile}, \code{cv\_uploads}) contains the CV. The remaining tables concern interview preparation (\code{coach\_*}), contacts, companies, scholarships, and settings (\code{kv}). Figure~\ref{fig:er} shows the main relationships.
@@ -176,10 +176,10 @@ A language model (\emph{Large Language Model}, LLM) is used to evaluate an offer
 Job postings are untrusted text: a posting may contain an instruction aimed at the model. This risk, called prompt injection, tops the list of risks for LLM-based applications according to OWASP~\cite{owasp}. We instruct the model to ignore any directive found in a posting, and we also detect such directives without a model, which lowers the trust score of the offer (section~\ref{sec:confiance}).
 
 \section{Data, security, and privacy}
-The “local-first” choice dictates how the data is organized. Everything the student enters or imports is stored in \code{data/khedma.db} and in \code{data/cv/}, two locations ignored by Git. The settings screen lets the student export, restore, and reset these data, and a backup is made before any reset. The AI engine key lives in a local environment file or in the settings; the code neither returns it nor writes it to the logs.
+Data control dictates how the data is organized. Everything the student enters or imports, including the uploaded CV file, is stored in their own database: a file under \code{data/}, ignored by Git, on a personal computer, or a database of their own behind an account. Passwords are stored as salted scrypt hashes, the session cookie is signed, and deleting an account erases its database. The settings screen lets the student export, restore, and reset these data, and a backup is made before any reset. The AI engine key lives in an environment file or in the settings; the code neither returns it nor writes it to the logs.
 
 Three rules govern access to the sites. The scan reads only public pages, honors \code{robots.txt}~\cite{rfc9309}, and never logs in to an account. It bypasses neither an anti-bot check nor a browser-fingerprint block: a source that refuses remains in failure, and the import bookmarklet takes over for the pages the user opens personally. Finally, no application is sent on the student's behalf: the application prepares the documents and waits for the student to declare that they have been sent.
 
 \section*{Conclusion}
 \addcontentsline{toc}{section}{Conclusion}
-We translated the objectives into eight use cases, one detailed scenario, and six quality requirements, adopted a single-server architecture with a local database, and justified each technology by a project constraint. The next chapter shows how these choices materialize in the collection, ranking, and tracking of offers.
+We translated the objectives into eight use cases, one detailed scenario, and six quality requirements, adopted a single-server architecture with one database per student, and justified each technology by a project constraint. The next chapter shows how these choices materialize in the collection, ranking, and tracking of offers.
