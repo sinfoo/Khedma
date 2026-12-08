@@ -1,4 +1,4 @@
-import { userState } from "@/lib/accounts";
+import { allowAttempt, tenant, userState } from "@/lib/accounts";
 import { HOSTED } from "@/lib/hosted";
 import { revalidatePath } from "next/cache";
 import { autoScanDue, runScan, scanBusy, type ScanEvent } from "@/lib/repo/sources";
@@ -23,6 +23,8 @@ const mem = () => userState<{ live: Live | null; last: Live }>("scan-log");
 export const maxDuration = 300;
 /** Online, stop the scan a little before the host does, so it ends cleanly and the unreached sources can be retried. */
 const HOSTED_BUDGET_MS = 280_000;
+/** Online, scans per account per day: each one holds a server function for minutes. */
+const HOSTED_SCANS_PER_DAY = 30;
 const NDJSON = { "content-type": "application/x-ndjson; charset=utf-8", "cache-control": "no-store" };
 /** The scan's clock travels with the stream, so a page that attaches late shows the real elapsed time. */
 const stream = (live: Live) =>
@@ -56,6 +58,7 @@ export async function POST(req: Request) {
   if (trigger === "auto" && !autoScanDue()) return new Response(null, { status: 204 });
   const m = mem();
   if (scanBusy() || m.live) return Response.json({ error: "A scan is already running" }, { status: 409 });
+  if (HOSTED && !allowAttempt(`user:${tenant()}`, "scan", HOSTED_SCANS_PER_DAY, 86_400_000)) return Response.json({ error: "Daily scan limit reached, try again tomorrow" }, { status: 429 });
 
   const live: Live = { lines: [], subs: new Set(), stop: new AbortController(), startedAt: Date.now() };
   m.live = live;
