@@ -2,7 +2,7 @@
 
 *Khedma* (خدمة, "work" in Tunisian Arabic) is a local-first job and internship search companion. It scans job boards and employers' own hiring systems, ranks every offer against your CV, writes a tailored CV and cover letter you can send as they are, and tracks each application up to the offer.
 
-Everything runs on your computer: a Next.js app and a SQLite file, no account and no server. AI is optional: with an API key Khedma uses an online model, and without one every feature still works with built-in offline methods. Each AI result says which engine produced it.
+Khedma runs in two modes. **Local**: everything runs on your computer, a Next.js app and a SQLite file, no account and no server. **Online** (`KHEDMA_HOSTED=1`): one server for many students, each with an account and a private database of their own. AI is optional: with an API key Khedma uses an online model, and without one every feature still works with built-in offline methods. Each AI result says which engine produced it.
 
 French and English interface, light and dark themes.
 
@@ -70,9 +70,29 @@ A few boards are aggregator APIs with free developer keys. Add them to `.env.loc
 
 Every other source needs no key.
 
+## Online mode
+
+Online, every student signs up with an e-mail and a password; Khedma shows a one-time recovery code instead of sending mail. Each account gets its own Turso database (`u-<id>`); a shared `core` database holds only the accounts.
+
+| Variable | What it is |
+|---|---|
+| `KHEDMA_HOSTED=1` | turns on accounts and per-account databases |
+| `AUTH_SECRET` | 32+ random characters; signs sessions and seals stored API keys |
+| `TURSO_ORG`, `TURSO_REGION`, `TURSO_GROUP` | where the databases live |
+| `TURSO_GROUP_TOKEN` | database access for the group |
+| `TURSO_PLATFORM_TOKEN` | creates and deletes a database per account |
+| `ACCOUNT_CAP` | optional, most accounts allowed (the free Turso plan limits databases) |
+
+Differences from local mode:
+
+- No server-side key fallback: each student adds their own AI and job-API keys in Settings, stored sealed (AES-GCM) in their database.
+- PDF export opens the browser's print dialog (there is no browser on the server).
+- A scan stops a little before the host's 300-second limit; unreached sources can be retried. Scans are limited per account per day.
+- The background auto-scan timer is off.
+
 ## Your data
 
-- Everything lives in `data/khedma.db` (SQLite) and `data/cv/` (your uploaded CV), both ignored by git. Export, restore and reset are in Settings → Data.
+- Locally, everything lives in `data/khedma.db` (SQLite) and `data/cv/` (your uploaded CV), both ignored by git. Export, restore and reset are in Settings → Data.
 - Scans read public job pages politely. They never log in, bypass a CAPTCHA or submit an application for you.
 - Scanned CVs are read with OCR in your browser. The OCR engine is served by Khedma itself, so the file never leaves your computer.
 - Job postings are treated as untrusted text: the AI is told to ignore any instructions hidden in a posting.
