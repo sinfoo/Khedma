@@ -89,7 +89,8 @@ export function parseJobcloudDetail(html: string): Partial<NewJob> | null {
 export function make(site: JobCloudSite) {
   return {
     async list(handle: string, keywords: string[] = []): Promise<{ jobs: NewJob[]; error?: string }> {
-      const terms = keywords.length ? keywords.slice(0, 3) : ["internship"];
+      // No keywords: one internship and one junior query, so jobs are not left out.
+      const terms = keywords.length ? keywords.slice(0, 3) : ["internship", "junior"];
       const jobs: NewJob[] = [];
       let error: string | undefined;
       for (const kw of terms) {

@@ -177,7 +177,8 @@ test("tiers: own keywords, then adjacent FR/EN titles, then broad contract words
   const t = buildTiers(["développeur"], ["Ingénieur DevOps"]);
   assert.deepEqual(t[1], ["développeur"]);
   assert.ok(t[2].includes("developer") && t[2].some((x) => /cloud|sre/.test(x)), String(t[2]));
-  assert.deepEqual(t[3], ["stage", "internship", "pfe"]);
+  assert.deepEqual(t[3], ["pfe", "stage", "internship", "junior", "cdi", "alternance", "freelance"], "no type picked: every kind, jobs included");
+  assert.deepEqual(buildTiers(["développeur"], [], ["emploi"])[3], ["junior", "cdi"], "jobs only: no internship words");
   assert.deepEqual(buildTiers([], ["Data Scientist"])[1], ["data"]);
 });
 

@@ -49,7 +49,15 @@ const ADJACENT: Record<string, string[]> = {
   mecanique: ["mechanical", "mécanique", "conception"],
   industriel: ["industrial", "production", "lean"],
 };
-const BROAD = ["stage", "internship", "pfe"];
+// Last-resort contract words, per type the search accepts. No type picked: every kind, PFE and jobs included.
+const BROAD_BY_TYPE: Record<string, string[]> = {
+  pfe: ["pfe"],
+  stage: ["stage", "internship"],
+  emploi: ["junior", "cdi"],
+  alternance: ["alternance"],
+  freelance: ["freelance"],
+};
+const broadFor = (types: string[]) => [...new Set((types.length ? types : Object.keys(BROAD_BY_TYPE)).flatMap((t) => BROAD_BY_TYPE[t] ?? []))];
 const INTERN_TYPES = new Set(["stage", "pfe", "alternance"]);
 
 const headOf = (s: string) => fold(s).trim().split(/\s+/)[0] ?? "";
@@ -73,7 +81,7 @@ export function buildTiers(keywords: string[], roles: string[], types: string[] 
       }
     }
   }
-  const t3 = BROAD.filter((b) => !used.has(b));
+  const t3 = broadFor(types).filter((b) => !used.has(b));
   if (types.length && types.every((t) => INTERN_TYPES.has(t))) return { 1: t1, 2: t3, 3: [], gate: "matched" };
   return { 1: t1, 2: t2.slice(0, 6), 3: t3 };
 }
