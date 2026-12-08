@@ -605,6 +605,11 @@ html[data-rail] .app-shell > aside .rail-hide { display: none !important; }
 .tpl-engineering h3 { color: oklch(0.16 0.005 260); text-transform: none; font-variant: small-caps; letter-spacing: 0.02em; font-size: calc(var(--doc-fs) * 1.2); border-bottom: 0.75pt solid oklch(0.2 0 0); }
 .tpl-engineering ul { margin-top: 0; }
 .tpl-engineering li { margin: 0; }
+/* ATS plain: what application-form parsers read best. Arial, black, no rules, no capitals tricks, no colour. */
+.tpl-ats { --doc-font: Arial, Helvetica, sans-serif; }
+.tpl-ats h2, .tpl-ats h2 + p { text-align: left; }
+.tpl-ats h3 { color: oklch(0.16 0 0); text-transform: none; letter-spacing: 0; border-bottom: 0; padding-bottom: 0; font-size: calc(var(--doc-fs) * 1.1); }
+.tpl-ats a { color: inherit; }
 /* Entry rows: what and where on the left, dates on the right margin (components/markdown.tsx, `dates`). */
 .doc-row { display: flex; justify-content: space-between; align-items: baseline; gap: 10pt; }
 .doc-date { flex: none; white-space: nowrap; font-weight: 400; font-style: normal; color: oklch(0.35 0.005 260); }
