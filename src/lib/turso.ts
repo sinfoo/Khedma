@@ -16,9 +16,12 @@ const host = (name: string) => `${name}-${env("TURSO_ORG")}.${env("TURSO_REGION"
 
 type Handle = InstanceType<typeof Database>;
 const g = globalThis as { __khedmaTurso?: Map<string, Handle> };
-// ponytail: one open connection per database for the life of the server instance, never evicted. Add an LRU when an
-// instance serves enough users for open connections to matter.
+// Open connections, least recently used first (a Map keeps insertion order; a use moves the entry to the end).
 const open = (g.__khedmaTurso ??= new Map());
+/** Connections kept open per server instance; the least recently used one closes past this. "core" is never closed. */
+// ponytail: a handle held across an await by a request could be closed if 40 other users open databases meanwhile;
+// reference-count handles per request if that ever shows up in the logs.
+const MAX_OPEN = 40;
 
 /** libsql adds `_metadata` to every row; node:sqlite rows (what the app expects) have no such key. */
 function strip<T>(row: T): T {
@@ -29,7 +32,10 @@ function strip<T>(row: T): T {
 /** Database `name` in the Turso group, same interface as node:sqlite. Every query is a round trip to Turso. */
 export function tursoDb(name: string): DatabaseSync {
   let d = open.get(name);
-  if (!d) {
+  if (d) {
+    open.delete(name);
+    open.set(name, d);
+  } else {
     // The package's bundled types predate remote connections: authToken is a real option.
     d = new Database(`libsql://${host(name)}`, { authToken: env("TURSO_GROUP_TOKEN") } as ConstructorParameters<typeof Database>[1]);
     const prepare = d.prepare.bind(d);
@@ -42,6 +48,12 @@ export function tursoDb(name: string): DatabaseSync {
       return st;
     }) as typeof d.prepare;
     open.set(name, d);
+    for (const [k, h] of open) {
+      if (open.size <= MAX_OPEN) break;
+      if (k === "core" || k === name) continue;
+      h.close();
+      open.delete(k);
+    }
   }
   return d as unknown as DatabaseSync;
 }
