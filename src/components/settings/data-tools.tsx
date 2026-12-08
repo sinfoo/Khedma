@@ -40,7 +40,11 @@ export function DataTools({ file, size, jobs, applications }: { file: string; si
   const [typed, setTyped] = useState("");
   const [resetting, startReset] = useTransition();
 
-  const post = (body: string, m: string) => fetch(`/api/backup/import?mode=${m}`, { method: "POST", headers: { "content-type": "application/json" }, body });
+  // Gzipped in the browser: online, a request body is capped near 4.5 MB.
+  const post = async (body: string, m: string) => {
+    const gz = await new Response(new Blob([body]).stream().pipeThrough(new CompressionStream("gzip"))).blob();
+    return fetch(`/api/backup/import?mode=${m}`, { method: "POST", headers: { "content-type": "application/gzip" }, body: gz });
+  };
 
   const onFile = (f: File | undefined) => {
     if (!f) return;
