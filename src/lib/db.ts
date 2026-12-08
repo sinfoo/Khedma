@@ -381,16 +381,15 @@ export function updateProfile(p: Partial<Omit<Profile, "id">>): void {
 export type NewJob = Omit<Job, "id" | "created_at" | "archived" | "starred"> & { archived?: boolean; starred?: boolean };
 
 /** Insert or ignore (by url). Returns the job id and whether it was new. */
+/** One round trip for a new offer (online every query is one): insert, and only look the id up when the URL was known. */
 export function upsertJob(job: NewJob): { id: number; inserted: boolean } {
   const d = db();
-  const existing = d.prepare("SELECT id FROM jobs WHERE url = ?").get(job.url) as Row | undefined;
-  if (existing) return { id: existing.id as number, inserted: false };
-  const res = d
+  const row = d
     .prepare(
       `INSERT INTO jobs (title, company, location, remote, url, source, type, description, tags, posted_at, deadline)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+       VALUES (?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(url) DO NOTHING RETURNING id`,
     )
-    .run(
+    .get(
       stripHidden(job.title),
       job.company,
       job.location,
@@ -402,8 +401,9 @@ export function upsertJob(job: NewJob): { id: number; inserted: boolean } {
       JSON.stringify(job.tags),
       job.posted_at,
       job.deadline,
-    );
-  return { id: Number(res.lastInsertRowid), inserted: true };
+    ) as Row | undefined;
+  if (row) return { id: Number(row.id), inserted: true };
+  return { id: (d.prepare("SELECT id FROM jobs WHERE url = ?").get(job.url) as Row).id as number, inserted: false };
 }
 
 /** SQL guard for archiving the app does on its own (closed, merged, expired): never an offer the user starred or applied to. */
