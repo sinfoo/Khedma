@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useActionState, useState } from "react";
-import { Check, Copy } from "lucide-react";
+import { Check, Copy, Download, Eye, EyeOff } from "lucide-react";
 import { useT } from "@/lib/i18n/client";
 import { resetPassword, signIn, signUp, type AuthResult } from "@/app/actions/account";
 
@@ -15,6 +15,7 @@ export function AuthForm({ mode }: { mode: keyof typeof ACTIONS }) {
   const [state, action, pending] = useActionState<AuthResult, FormData>(ACTIONS[mode], null);
   // Controlled: React resets a form after its action runs, and a wrong password must not cost the address too.
   const [email, setEmail] = useState("");
+  const [show, setShow] = useState(false);
   if (state?.recovery) return <RecoveryCode code={state.recovery} />;
   const err = state?.error ? A.errors[state.error] : null;
   const submit = mode === "signin" ? A.signin.submit : mode === "signup" ? A.signup.submit : A.reset.submit;
@@ -29,6 +30,12 @@ export function AuthForm({ mode }: { mode: keyof typeof ACTIONS }) {
         <label className="label" htmlFor="auth-email">{A.email}</label>
         <input id="auth-email" name="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete={mode === "signup" ? "email" : "username"} className="input" maxLength={254} />
       </div>
+      {mode === "signup" && (
+        <div aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden">
+          <label htmlFor="auth-website">Website</label>
+          <input id="auth-website" name="website" tabIndex={-1} autoComplete="off" />
+        </div>
+      )}
       {mode === "reset" && (
         <div>
           <label className="label" htmlFor="auth-code">{A.code}</label>
@@ -38,17 +45,29 @@ export function AuthForm({ mode }: { mode: keyof typeof ACTIONS }) {
       )}
       <div>
         <label className="label" htmlFor="auth-password">{mode === "reset" ? A.newPassword : A.password}</label>
+        <div className="relative">
         <input
           id="auth-password"
           name="password"
-          type="password"
+          type={show ? "text" : "password"}
           required
           minLength={mode === "signin" ? undefined : 10}
           maxLength={256}
           autoComplete={mode === "signin" ? "current-password" : "new-password"}
           className="input"
           aria-describedby={mode === "signin" ? undefined : "auth-password-hint"}
+          style={{ paddingRight: "2.75rem" }}
         />
+        <button
+          type="button"
+          className="absolute inset-y-0 right-0 grid w-11 place-items-center text-muted hover:text-ink"
+          onClick={() => setShow((v) => !v)}
+          aria-label={show ? A.hidePassword : A.showPassword}
+          aria-pressed={show}
+        >
+          {show ? <EyeOff size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}
+        </button>
+        </div>
         {mode !== "signin" && <p id="auth-password-hint" className="hint mt-1">{A.passwordHint}</p>}
       </div>
       <button type="submit" className="btn btn-primary btn-lg w-full" disabled={pending} aria-busy={pending}>
@@ -84,12 +103,22 @@ function RecoveryCode({ code }: { code: string }) {
   const { t } = useT();
   const C = t.auth2.code2;
   const [copied, setCopied] = useState(false);
+  const [kept, setKept] = useState(false);
+  const download = () => {
+    const url = URL.createObjectURL(new Blob([`${C.fileText}
+
+${code}
+`], { type: "text/plain" }));
+    const a = Object.assign(document.createElement("a"), { href: url, download: "khedma-recovery-code.txt" });
+    a.click();
+    URL.revokeObjectURL(url);
+  };
   return (
     <div className="space-y-4" role="status">
       <h2 className="text-xl font-semibold">{C.title}</h2>
       <p className="text-ink-2">{C.text}</p>
-      <div className="flex items-center gap-2 rounded-xl border border-line bg-surface-2 p-3">
-        <code className="mono flex-1 select-all text-center text-lg tracking-wider">{code}</code>
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-surface-2 p-3">
+        <code className="mono min-w-[12rem] flex-1 select-all text-center text-lg tracking-wider">{code}</code>
         <button
           type="button"
           className="btn btn-secondary btn-sm"
@@ -97,9 +126,20 @@ function RecoveryCode({ code }: { code: string }) {
         >
           {copied ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />} {copied ? C.copied : C.copy}
         </button>
+        <button type="button" className="btn btn-secondary btn-sm" onClick={download}>
+          <Download size={16} aria-hidden="true" /> {C.download}
+        </button>
       </div>
-      {/* A full load, so the app renders with the new session cookie. */}
-      <a href="/app" className="btn btn-primary btn-lg w-full">{C.saved}</a>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" checked={kept} onChange={(e) => setKept(e.target.checked)} />
+        {C.confirm}
+      </label>
+      {/* A full load, so the app renders with the new session cookie. Disabled until the code is kept. */}
+      {kept ? (
+        <a href="/app" className="btn btn-primary btn-lg w-full">{C.saved}</a>
+      ) : (
+        <button type="button" className="btn btn-primary btn-lg w-full" disabled>{C.saved}</button>
+      )}
     </div>
   );
 }

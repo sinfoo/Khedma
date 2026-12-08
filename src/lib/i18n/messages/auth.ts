@@ -7,6 +7,8 @@ export default defineMessages({
     password: "Password",
     passwordHint: "At least 10 characters.",
     newPassword: "New password",
+    showPassword: "Show the password",
+    hidePassword: "Hide the password",
     code: "Recovery code",
     codeHint: "The code shown when you created the account, like ABCD-EFGH-JKLM-NPQR.",
     signin: {
@@ -38,6 +40,9 @@ export default defineMessages({
       copy: "Copy",
       copied: "Copied",
       saved: "I saved it, open Khedma",
+      download: "Download",
+      confirm: "I wrote the code down or saved the file",
+      fileText: "Khedma recovery code. Keep it private: it resets the password of your account.",
     },
     errors: {
       input: "Check the e-mail address and the password (at least 10 characters).",
@@ -57,6 +62,12 @@ export default defineMessages({
       deleteText: "Deletes the account and all its data: profile, CV, offers, applications. This cannot be undone. Export a backup first in Settings if you want to keep anything.",
       deleteConfirm: "Your password, to confirm",
       deleteSubmit: "Delete everything",
+      signoutAll: "Sign out on every device",
+      changeTitle: "Change the password",
+      changeText: "Your other devices are signed out when the password changes.",
+      current: "Current password",
+      changeSubmit: "Change the password",
+      changed: "Password changed. Other devices are signed out.",
     },
   },
   fr: {
@@ -64,6 +75,8 @@ export default defineMessages({
     password: "Mot de passe",
     passwordHint: "Au moins 10 caractères.",
     newPassword: "Nouveau mot de passe",
+    showPassword: "Afficher le mot de passe",
+    hidePassword: "Masquer le mot de passe",
     code: "Code de récupération",
     codeHint: "Le code affiché à la création du compte, comme ABCD-EFGH-JKLM-NPQR.",
     signin: {
@@ -95,6 +108,9 @@ export default defineMessages({
       copy: "Copier",
       copied: "Copié",
       saved: "C'est noté, ouvrir Khedma",
+      download: "Télécharger",
+      confirm: "J'ai noté le code ou enregistré le fichier",
+      fileText: "Code de récupération Khedma. Gardez-le privé : il réinitialise le mot de passe de votre compte.",
     },
     errors: {
       input: "Vérifiez l'adresse e-mail et le mot de passe (au moins 10 caractères).",
@@ -114,6 +130,12 @@ export default defineMessages({
       deleteText: "Supprime le compte et toutes ses données : profil, CV, offres, candidatures. C'est définitif. Exportez d'abord une sauvegarde dans Réglages si vous voulez garder quelque chose.",
       deleteConfirm: "Votre mot de passe, pour confirmer",
       deleteSubmit: "Tout supprimer",
+      signoutAll: "Se déconnecter sur tous les appareils",
+      changeTitle: "Changer le mot de passe",
+      changeText: "Vos autres appareils sont déconnectés quand le mot de passe change.",
+      current: "Mot de passe actuel",
+      changeSubmit: "Changer le mot de passe",
+      changed: "Mot de passe changé. Les autres appareils sont déconnectés.",
     },
   },
 });

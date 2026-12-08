@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { LogOut } from "lucide-react";
 import { getDict } from "@/lib/i18n/server";
 import { HOSTED } from "@/lib/hosted";
-import { accountEmail, signOut } from "@/app/actions/account";
+import { accountEmail, signOut, signOutEverywhere } from "@/app/actions/account";
+import { ChangePasswordForm } from "@/components/auth/change-password";
 import { DeleteAccountForm } from "@/components/auth/delete-account";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -24,11 +25,17 @@ export default async function AccountPage() {
           {A.signedInAs} <strong className="text-ink">{email}</strong>
         </p>
       </header>
-      <form action={signOut} className="mb-[18px]">
-        <button type="submit" className="btn btn-secondary">
-          <LogOut size={16} aria-hidden="true" /> {A.signout}
-        </button>
-      </form>
+      <div className="mb-[18px] flex flex-wrap gap-2">
+        <form action={signOut}>
+          <button type="submit" className="btn btn-secondary">
+            <LogOut size={16} aria-hidden="true" /> {A.signout}
+          </button>
+        </form>
+        <form action={signOutEverywhere}>
+          <button type="submit" className="btn btn-ghost">{A.signoutAll}</button>
+        </form>
+      </div>
+      <ChangePasswordForm />
       <DeleteAccountForm />
     </>
   );

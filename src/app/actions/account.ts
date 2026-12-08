@@ -9,7 +9,7 @@ import { allowAttempt, authSecret, core, sessionUser, userDb } from "@/lib/accou
 import { SESSION_COOKIE, SESSION_DAYS, checkEmail, checkPassword, hashSecret, newRecoveryCode, signSession, verifySecret } from "@/lib/auth";
 import { createDatabase, deleteDatabase } from "@/lib/turso";
 
-export type AuthResult = { error?: "input" | "taken" | "wrong" | "wrongCode" | "limit" | "full" | "server"; recovery?: string } | null;
+export type AuthResult = { error?: "input" | "taken" | "wrong" | "wrongCode" | "limit" | "full" | "server"; recovery?: string; ok?: boolean } | null;
 
 type Account = { id: string; email: string; pass: string; recovery: string; stamp: string };
 
@@ -42,6 +42,8 @@ export async function signUp(_prev: AuthResult, fd: FormData): Promise<AuthResul
   const email = checkEmail(field(fd, "email"));
   const password = field(fd, "password");
   if (!email || !checkPassword(password)) return { error: "input" };
+  // Honeypot: a field people never see. Bots that fill every input get the generic answer.
+  if (field(fd, "website")) return { error: "server" };
   if (!allowAttempt(await ip(), "signup", 5, 24 * HOUR)) return { error: "limit" };
   if (byEmail(email)) return { error: "taken" };
   if ((core().prepare("SELECT COUNT(*) AS n FROM accounts").get() as { n: number }).n >= CAP) return { error: "full" };
@@ -72,6 +74,8 @@ export async function signIn(_prev: AuthResult, fd: FormData): Promise<AuthResul
   const password = field(fd, "password");
   if (!email || !password) return { error: "wrong" };
   if (!allowAttempt(await ip(), "signin", 10, HOUR / 4)) return { error: "limit" };
+  // Per address too, so one account cannot be guessed at from many IPs.
+  if (!allowAttempt(`email:${email}`, "signin", 10, HOUR)) return { error: "limit" };
   const a = byEmail(email);
   const ok = await verifySecret(password, a?.pass ?? DUMMY);
   if (!a || !ok) return { error: "wrong" };
@@ -94,6 +98,29 @@ export async function resetPassword(_prev: AuthResult, fd: FormData): Promise<Au
   core().prepare("UPDATE accounts SET pass = ?, recovery = ?, stamp = ? WHERE id = ?").run(await hashSecret(password), await hashSecret(recovery), stamp, a.id);
   await startSession(a.id, stamp);
   return { recovery };
+}
+
+/** Change the password with the current one. Every other session of the account ends (new stamp). */
+export async function changePassword(_prev: AuthResult, fd: FormData): Promise<AuthResult> {
+  const id = HOSTED ? sessionUser() : null;
+  if (!id) return { error: "server" };
+  const next = field(fd, "password");
+  if (!checkPassword(next)) return { error: "input" };
+  if (!allowAttempt(`user:${id}`, "change", 5, HOUR)) return { error: "limit" };
+  const a = core().prepare("SELECT * FROM accounts WHERE id = ?").get(id) as Account | undefined;
+  if (!a || !(await verifySecret(field(fd, "current"), a.pass))) return { error: "wrong" };
+  const stamp = newStamp();
+  core().prepare("UPDATE accounts SET pass = ?, stamp = ? WHERE id = ?").run(await hashSecret(next), stamp, id);
+  await startSession(id, stamp);
+  return { ok: true };
+}
+
+/** Sign out on every device: a new stamp invalidates every session cookie of the account, this one included. */
+export async function signOutEverywhere() {
+  const id = HOSTED ? sessionUser() : null;
+  if (id) core().prepare("UPDATE accounts SET stamp = ? WHERE id = ?").run(newStamp(), id);
+  (await cookies()).delete(SESSION_COOKIE);
+  redirect("/login");
 }
 
 export async function signOut() {
