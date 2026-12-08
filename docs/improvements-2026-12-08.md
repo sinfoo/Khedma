@@ -3,6 +3,7 @@
 Date: 2026-12-08. Scope: the hosted site and the local app, from the code at commit `81b6c0a`.
 
 How to read an item: `[priority / effort / basis]`.
+- Status (added 2026-12-09): **done**, **exists** (already in the app), **blocked: reason**; untagged = to do.
 - Priority: **P0** fix first (broken, unsafe or costly now), **P1** clear gain, **P2** nice to have.
 - Effort: **S** under a day, **M** a few days, **L** a week or more.
 - Basis: **code** = checked in the source today; **idea** = proposal not yet checked against the code. Every "new source" item is an idea: check the site's `robots.txt`, terms of use and whether it has a public API before writing a connector.
@@ -27,20 +28,20 @@ How to read an item: `[priority / effort / basis]`.
 
 ## A. Auth and accounts
 
-- Keep sign-up limit per IP but add a per-email lockout on sign-in, so one address cannot be brute-forced from many IPs. [P0 / S / idea]
+- Keep sign-up limit per IP but add a per-email lockout on sign-in, so one address cannot be brute-forced from many IPs. [P0 / S / idea] **done**
 - Prune the `attempts` table on a schedule; rows are only ever inserted. [P1 / S / idea]
-- Show the recovery code with Copy, Download as .txt and Print buttons, and require ticking "I saved it" before entering the app. [P0 / S / idea]
+- Show the recovery code with Copy, Download as .txt and Print buttons, and require ticking "I saved it" before entering the app. [P0 / S / idea] **done**
 - Let the user regenerate the recovery code from the account page after entering the password. [P1 / S / idea]
-- Add "Change password" on the account page (today a new password goes through reset). [P1 / S / idea]
-- Add "Sign out of all devices" by rotating the account stamp, which already ends old sessions. [P1 / S / code]
+- Add "Change password" on the account page (today a new password goes through reset). [P1 / S / idea] **done**
+- Add "Sign out of all devices" by rotating the account stamp, which already ends old sessions. [P1 / S / code] **done**
 - Password strength meter with a check against a list of common passwords. [P1 / S / idea]
-- Show and hide toggle on password fields, with correct `autocomplete` values (`new-password`, `current-password`). [P1 / S / idea]
-- Optional e-mail verification later, through a free transactional mail tier, to allow reset by mail. [P2 / M / idea]
-- Optional sign-in with Google and GitHub, deferred in the hosted design. [P2 / M / code]
+- Show and hide toggle on password fields, with correct `autocomplete` values (`new-password`, `current-password`). [P1 / S / idea] **done**
+- Optional e-mail verification later, through a free transactional mail tier, to allow reset by mail. [P2 / M / idea] **blocked: needs a mail service account**
+- Optional sign-in with Google and GitHub, deferred in the hosted design. [P2 / M / code] **blocked: needs OAuth app credentials**
 - Passkeys (WebAuthn) as a passwordless option. [P2 / L / idea]
 - Session list on the account page: device, last seen, revoke. [P2 / M / idea]
 - Sliding session: renew the 30-day cookie on activity instead of a hard expiry. [P1 / S / code]
-- Bot protection on sign-up (honeypot field plus a time-to-submit check) before a CAPTCHA is needed. [P1 / S / idea]
+- Bot protection on sign-up (honeypot field plus a time-to-submit check) before a CAPTCHA is needed. [P1 / S / idea] **done (honeypot)**
 - Clear message when the database quota is full ("registrations are full"), with a waitlist field. [P1 / S / code]
 - Account export before deletion, offered inside the delete dialog. [P1 / S / idea]
 - Delete flow: type the e-mail to confirm, then show what will be erased. [P1 / S / idea]
@@ -51,7 +52,7 @@ How to read an item: `[priority / effort / basis]`.
 ## B. Setting up an account (first run)
 
 - After sign-up, go straight to the onboarding wizard instead of the dashboard. [P1 / S / idea]
-- Ask the job type first in onboarding (PFE, internship, full-time...), since it drives every scan. [P0 / S / idea]
+- Ask the job type first in onboarding (PFE, internship, full-time...), since it drives every scan. [P0 / S / idea] **exists**
 - Add a "Field of study" and "Graduation year" step; they decide PFE versus first job. [P1 / S / idea]
 - Pre-fill name, e-mail and phone from the imported CV, and ask only for what is missing. [P1 / M / idea]
 - Show a progress bar with time left ("about 3 minutes") on the five-step wizard. [P2 / S / code]
@@ -66,10 +67,10 @@ How to read an item: `[priority / effort / basis]`.
 
 ## C. Scanning beyond internships (job types)
 
-- Change `DEFAULT_PREFS.levels` so a new account searches intern, entry and graduate roles, driven by the onboarding answer. [P0 / S / code]
-- Add a job-type selector above the scan button, writing the existing `types` field the scan route already accepts. [P0 / S / code]
-- Build broad queries per selected type instead of the fixed `stage/internship/pfe` list in `tiers.ts`. [P0 / S / code]
-- Remove the `"internship"` fallback keyword in `jobcloud.ts`; use the user's roles or the selected type. [P0 / S / code]
+- Change `DEFAULT_PREFS.levels` so a new account searches intern, entry and graduate roles, driven by the onboarding answer. [P0 / S / code] **exists (entry already default)**
+- Add a job-type selector above the scan button, writing the existing `types` field the scan route already accepts. [P0 / S / code] **exists**
+- Build broad queries per selected type instead of the fixed `stage/internship/pfe` list in `tiers.ts`. [P0 / S / code] **done**
+- Remove the `"internship"` fallback keyword in `jobcloud.ts`; use the user's roles or the selected type. [P0 / S / code] **done**
 - Remove the internship default in `builtin.ts` paths; pick paths from the selected types. [P1 / S / code]
 - Add "Graduate program" and "Trainee" as a level between intern and entry. [P1 / S / idea]
 - Detect PFE postings by their wording (PFE, projet de fin d'études, final-year project, mémoire) and tag them. [P1 / S / code]
@@ -98,7 +99,7 @@ How to read an item: `[priority / effort / basis]`.
 - Expire offers past their deadline automatically, with an "expired" section. [P1 / S / code]
 - Re-check old offers' URLs in the background and mark dead links. [P2 / M / idea]
 - Rank fresh offers higher with a decay curve rather than a hard age cut. [P2 / S / idea]
-- Saved searches with names ("Data PFE Tunis", "Remote junior React") and one-click re-run. [P1 / M / idea]
+- Saved searches with names ("Data PFE Tunis", "Remote junior React") and one-click re-run. [P1 / M / idea] **exists**
 - Alerts on a saved search: badge in the app when new matches arrive. [P2 / M / idea]
 - Skill-gap view per offer: skills asked that the CV lacks, linked to courses. [P1 / M / code]
 - Synonym table editable by the user (e.g. "data analyst" = "analyste de données"). [P2 / M / code]
@@ -110,29 +111,29 @@ How to read an item: `[priority / effort / basis]`.
 
 ## E. More sources (all to verify: robots.txt, terms, API)
 
-- Tunisia: Optioncarriere Tunisie (aggregator). [P1 / M / idea]
-- Tunisia: ANETI / Emploi.nat public offers. [P1 / M / idea]
-- Tunisia: Tunisie Travail. [P2 / M / idea]
-- Tunisia: Hi-Interns (internship and PFE platform). [P1 / M / idea]
+- Tunisia: Optioncarriere Tunisie (aggregator). [P1 / M / idea] **blocked: robots.txt and terms check**
+- Tunisia: ANETI / Emploi.nat public offers. [P1 / M / idea] **blocked: robots.txt and terms check**
+- Tunisia: Tunisie Travail. [P2 / M / idea] **blocked: robots.txt and terms check**
+- Tunisia: Hi-Interns (internship and PFE platform). [P1 / M / idea] **blocked: robots.txt and terms check**
 - Tunisia: company career pages of large local employers (software houses, telecoms, banks), detected through the existing ATS connectors (Workable, Lever, Greenhouse, SmartRecruiters). [P1 / M / code]
-- Maghreb: Rekrute and Emploi.ma (Morocco). [P1 / M / idea]
-- Gulf: Bayt, GulfTalent, NaukriGulf. [P2 / M / idea]
-- France: Welcome to the Jungle. [P1 / M / idea]
-- France: Hellowork. [P2 / M / idea]
-- France: APEC for graduate roles. [P2 / M / idea]
-- Europe: EURAXESS for research jobs, PhD and research internships. [P1 / M / idea]
+- Maghreb: Rekrute and Emploi.ma (Morocco). [P1 / M / idea] **blocked: robots.txt and terms check**
+- Gulf: Bayt, GulfTalent, NaukriGulf. [P2 / M / idea] **blocked: robots.txt and terms check**
+- France: Welcome to the Jungle. [P1 / M / idea] **blocked: robots.txt and terms check**
+- France: Hellowork. [P2 / M / idea] **blocked: robots.txt and terms check**
+- France: APEC for graduate roles. [P2 / M / idea] **blocked: robots.txt and terms check**
+- Europe: EURAXESS for research jobs, PhD and research internships. [P1 / M / idea] **blocked: robots.txt and terms check**
 - Europe: EU institutions traineeships (Blue Book, EPSO). [P1 / S / idea]
-- International: UN Careers and UN internships, Impactpool. [P2 / M / idea]
+- International: UN Careers and UN internships, Impactpool. [P2 / M / idea] **blocked: robots.txt and terms check**
 - International: ReliefWeb jobs (public API). [P2 / S / idea]
-- Remote: Working Nomads, Remote.co, Jobspresso, EU Remote Jobs. [P2 / M / idea]
-- Remote: Wellfound (startups). [P2 / M / idea]
-- UK: Totaljobs, Gradcracker (engineering graduates). [P2 / M / idea]
-- Germany: StepStone graduate section, Xing jobs. [P2 / M / idea]
-- Netherlands: Nationale Vacaturebank. [P2 / M / idea]
-- USA: USAJobs (public API, students and recent graduates). [P2 / S / idea]
+- Remote: Working Nomads, Remote.co, Jobspresso, EU Remote Jobs. [P2 / M / idea] **blocked: robots.txt and terms check**
+- Remote: Wellfound (startups). [P2 / M / idea] **blocked: robots.txt and terms check**
+- UK: Totaljobs, Gradcracker (engineering graduates). [P2 / M / idea] **blocked: robots.txt and terms check**
+- Germany: StepStone graduate section, Xing jobs. [P2 / M / idea] **blocked: robots.txt and terms check**
+- Netherlands: Nationale Vacaturebank. [P2 / M / idea] **blocked: robots.txt and terms check**
+- USA: USAJobs (public API, students and recent graduates). [P2 / S / idea] **blocked: robots.txt and terms check**
 - More ATS families: Jobvite, Taleo, Oracle Recruiting Cloud, Comeet, Homerun, Factorial, JazzHR, Zoho Recruit. [P1 / M / idea]
-- Erasmus traineeships: ErasmusIntern. [P2 / M / idea]
-- Graduate programs: GraduateLand. [P2 / M / idea]
+- Erasmus traineeships: ErasmusIntern. [P2 / M / idea] **blocked: robots.txt and terms check**
+- Graduate programs: GraduateLand. [P2 / M / idea] **blocked: robots.txt and terms check**
 - Hacker News "Who is hiring" already exists: add "Who wants to be hired" style posting templates for the user. [P2 / S / code]
 - Let users submit a career page URL; Khedma detects its ATS and adds it as a tracked company. [P1 / M / code]
 
@@ -202,7 +203,7 @@ How to read an item: `[priority / effort / basis]`.
 ## I. CV templates and design
 
 - Promote "Harvard" (already in `DOC_TEMPLATES`) with a description and when to use it. [P1 / S / code]
-- Add an explicit "ATS-safe" template: one column, no icons, no tables, standard headings. [P0 / M / idea]
+- Add an explicit "ATS-safe" template: one column, no icons, no tables, standard headings. [P0 / M / idea] **done**
 - Rename the Pokémon-named templates (persian, scizor, kakuna, smeargle) to descriptive names for users. [P1 / S / code]
 - Template gallery with thumbnails, filters (one column, two columns, ATS-safe, creative). [P1 / M / idea]
 - Live preview that updates as the user types, side by side on desktop, tabbed on mobile. [P1 / M / code]
@@ -329,9 +330,9 @@ How to read an item: `[priority / effort / basis]`.
 
 ## Q. Hosted: scalability and performance
 
-- Set `maxDuration` on the scan route and split scans into resumable chunks using the existing `keys` retry field. [P0 / M / code]
+- Set `maxDuration` on the scan route and split scans into resumable chunks using the existing `keys` retry field. [P0 / M / code] **done (time budget)**
 - Daily cron for automatic scans online, one request per account with auto-scan on. [P1 / M / code]
-- Evict idle Turso connections (the map in `turso.ts` never closes them). [P1 / S / code]
+- Evict idle Turso connections (the map in `turso.ts` never closes them). [P1 / S / code] **done (LRU cap 40)**
 - Plan for the Turso free plan's database ceiling: alert at 80 percent, then upgrade or pool. [P0 / S / code]
 - Move shared public data (course catalogue, scholarship calls, cached job lists) to one shared database instead of copying per user. [P1 / L / code]
 - Batch writes in one transaction during a scan; each query is a network round trip online. [P1 / M / code]
@@ -367,8 +368,8 @@ The detailed security findings are kept in a separate file that is not committed
 - Tests for tenant isolation: two accounts never see each other's rows. [P0 / M / code]
 - Tests for the hosted route gate (`hostedRoute`) on every new page. [P1 / S / code]
 - End-to-end test of sign-up, recovery code, reset, delete. [P1 / M / idea]
-- Error tracking (Sentry free tier) on the hosted site, with personal data scrubbed. [P1 / S / idea]
-- Uptime check on the landing page and the sign-in page. [P2 / S / idea]
+- Error tracking (Sentry free tier) on the hosted site, with personal data scrubbed. [P1 / S / idea] **blocked: needs a Sentry account**
+- Uptime check on the landing page and the sign-in page. [P2 / S / idea] **blocked: needs an uptime service account**
 - Scan metrics per day: sources run, failures, offers found, duration. [P2 / M / idea]
 - Privacy-friendly usage counts (no third-party tracker), to see which pages are used. [P2 / M / idea]
 - Lighthouse budget in CI for the landing page. [P2 / S / idea]
