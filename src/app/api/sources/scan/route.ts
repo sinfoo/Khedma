@@ -1,4 +1,5 @@
 import { userState } from "@/lib/accounts";
+import { HOSTED } from "@/lib/hosted";
 import { revalidatePath } from "next/cache";
 import { autoScanDue, runScan, scanBusy, type ScanEvent } from "@/lib/repo/sources";
 import { isSameOrigin } from "@/lib/sources/http";
@@ -18,6 +19,10 @@ interface Live {
 // `last`: the log of the scan that ended last (one log, replaced each time), for the page that started
 // it and comes back after it ended.
 const mem = () => userState<{ live: Live | null; last: Live }>("scan-log");
+/** Upper bound for one scan request on a host that stops functions (seconds). */
+export const maxDuration = 300;
+/** Online, stop the scan a little before the host does, so it ends cleanly and the unreached sources can be retried. */
+const HOSTED_BUDGET_MS = 280_000;
 const NDJSON = { "content-type": "application/x-ndjson; charset=utf-8", "cache-control": "no-store" };
 /** The scan's clock travels with the stream, so a page that attaches late shows the real elapsed time. */
 const stream = (live: Live) =>
@@ -54,6 +59,7 @@ export async function POST(req: Request) {
 
   const live: Live = { lines: [], subs: new Set(), stop: new AbortController(), startedAt: Date.now() };
   m.live = live;
+  const budget = HOSTED ? setTimeout(() => live.stop.abort(), HOSTED_BUDGET_MS) : undefined;
   const send = (e: ScanEvent | { type: "error"; error: string }) => {
     const line = `${JSON.stringify(e)}\n`;
     live.lines.push(line);
@@ -79,6 +85,7 @@ export async function POST(req: Request) {
     } catch (e) {
       send({ type: "error", error: (e as Error).message });
     } finally {
+      clearTimeout(budget);
       live.finishedAt = Date.now();
       m.last = live;
       m.live = null;
