@@ -7,6 +7,16 @@ const nextConfig: NextConfig = {
   logging: { serverFunctions: false },
   // Native driver for the online databases: loaded from node_modules at run time, never bundled.
   serverExternalPackages: ["libsql"],
+  // The OCR route reads its engine files from node_modules at run time; tracing cannot see those reads, so name them
+  // or a hosted deployment serves 404s and scanned CVs cannot be read.
+  outputFileTracingIncludes: {
+    "/api/ocr/\\[\\.\\.\\.path\\]": [
+      "./node_modules/tesseract.js/dist/worker.min.js",
+      "./node_modules/tesseract.js-core/tesseract-core*lstm*",
+      "./node_modules/@tesseract.js-data/{eng,fra}/4.0.0_best_int/*.gz",
+      "./node_modules/pdfjs-dist/build/pdf.worker.min.mjs",
+    ],
+  },
   // Baseline hardening. Frames only from Khedma itself (the CV and letter previews are same-origin iframes).
   // ponytail: no script-src yet; Next's inline scripts and the OCR/PDF workers need nonces, a separate change.
   async headers() {
