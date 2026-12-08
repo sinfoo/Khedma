@@ -55,6 +55,7 @@ import { getProfileExtra } from "@/lib/cv/profile-extra";
 import { getDocStyle } from "@/lib/cv/doc-style-store";
 import { DocStylePanel } from "@/components/pipeline/doc-style-panel";
 import { PdfCheck } from "@/components/pipeline/pdf-check";
+import { HOSTED } from "@/lib/hosted";
 import { OfferCard } from "@/components/pipeline/offer-card";
 import { hasOffer } from "@/lib/apps/offer";
 
@@ -277,7 +278,7 @@ export default async function ApplicationPage({ params, searchParams }: PageProp
                         </>
                       )}
                     </div>
-                    {text?.trim() && <PdfCheck id={app.id} kind={k} />}
+                    {text?.trim() && !HOSTED && <PdfCheck id={app.id} kind={k} />}
                   </li>
                 ))}
               </ul>

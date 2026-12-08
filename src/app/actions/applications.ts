@@ -1,5 +1,6 @@
 "use server";
 
+import { HOSTED } from "@/lib/hosted";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getApplication, getJob, getProfile, updateApplication } from "@/lib/db";
@@ -217,6 +218,8 @@ export async function generateDoc(id: number, kind: "cv" | "letter"): Promise<Re
 export async function checkDocPdf(id: number, kind: "cv" | "letter"): Promise<Result<{ pages: number; issues: PdfIssue[] }>> {
   if (!exists(id)) return fail("notFound");
   if (kind !== "cv" && kind !== "letter") return fail("invalid");
+  // Online there is no browser on the server to render with.
+  if (HOSTED) return { ok: false, error: (await getDict()).t.apps2.flow.pdfCheck.noPrinter };
   const app = getApplication(id)!;
   const job = getJob(app.job_id);
   const md = kind === "cv" ? app.cv_md : app.cover_letter_md;
