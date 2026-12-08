@@ -27,7 +27,7 @@ export interface Ranked {
 }
 
 export const companyKey = (name: string) => fold(name).replace(/[^a-z0-9]+/g, " ").trim();
-const JUNIOR = /\b(junior|debutant|graduate|entry[- ]level|jeune diplome)\b/;
+const JUNIOR = /\b(junior|debutant|graduate|entry[- ]level|jeune diplome|trainee|traineeship)\b/;
 
 export function scoreJob(job: Pick<NewJob, "title" | "company" | "description" | "location" | "remote" | "type" | "posted_at">, ctx: RankContext): Ranked {
   const why: string[] = [];

@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { buildFilter, titleMatch, compilePositives } from "./filter";
-import { guessRemote, guessType, matchesKeywords, normalizeDate, placeholderCompany } from "../sources/classify";
+import { guessRemote, guessType, guessTypeWithContract, matchesKeywords, normalizeDate, offerTraits, placeholderCompany, typeFromLabel } from "../sources/classify";
 import { buildTiers } from "./tiers";
 import { extractSkills } from "../ai/heuristic";
 import { matchBreakdown, jobLevel } from "../match";
@@ -167,4 +167,23 @@ test("languages and soft skills do not count as skill matches", () => {
   const m = matchBreakdown({ title: "Solution Engineer", type: "stage", description: "English, Communication, Creativity, Python", tags: [] }, { target_roles: [] }, "English Communication", ["intern"]);
   const l = m.lines.find((x) => x.kind === "skills");
   assert.ok(l && l.kind === "skills" && l.found.length === 0 && l.missing.join() === "Python");
+});
+
+test("PFE wording, the board label table and posting traits", () => {
+  assert.equal(guessType("Stage data", "Sujet de mémoire de fin d'études en vision."), "pfe");
+  assert.equal(guessType("Technicien support", "Mémoire vive 16 Go, disque SSD."), "emploi", "a bare mémoire is RAM");
+  for (const [label, type] of [["Praktikum", "stage"], ["Werkstudent", "stage"], ["Abschlussarbeit", "pfe"], ["Stage/PFE", "pfe"], ["Alternance", "alternance"], ["Trainee", "emploi"], ["CDI", "emploi"], ["Freelance", "freelance"]] as const)
+    assert.equal(typeFromLabel(label), type, label);
+  assert.equal(typeFromLabel("Hybride"), null);
+  assert.equal(guessTypeWithContract("Data Science", "Masterarbeit"), "pfe", "a label the title does not cover decides");
+  assert.equal(guessTypeWithContract("Développeur Java", "CDI, SIVP, Stage/PFE"), "emploi", "mixed contracts keep the title's type");
+  const fr = offerTraits("Développeur web", "Nous recrutons un développeur pour notre équipe à Tunis. Contrat SIVP puis CDI, travail hybride avec 2 jours de télétravail par semaine.");
+  assert.deepEqual(fr, { contracts: ["CDI", "SIVP"], lang: "fr", mode: "hybrid" });
+  const en = offerTraits("Backend engineer", "We are looking for an engineer to join our team. You will work with the platform team and our customers. Fully remote.");
+  assert.equal(en.lang, "en");
+  assert.equal(en.mode, "remote");
+  assert.equal(offerTraits("Dev", "Wir suchen eine Entwicklerin und einen Entwickler für unser Team, mit Erfahrung und Freude. Sie sind bei uns vor Ort.").lang, "de");
+  assert.equal(offerTraits("مطور", "نبحث عن مطور برمجيات للعمل في فريقنا في تونس مع خبرة في تطوير الويب").lang, "ar");
+  assert.equal(offerTraits("Stage", "Poste en présentiel à Sfax.").mode, "onsite");
+  assert.equal(offerTraits("Stage", "").lang, null);
 });

@@ -142,7 +142,7 @@ export const YEARS_BODY = new RegExp(
   String.raw`\b(minimum|min\.?|at least|au moins|plus de|more than|over)\s+(de\s+)?([3-9]|1\d)\s*\+?\s*(ans|years?)\b(?=[^.\n]{0,30}\b(experience|exp)\b)` +
     String.raw`|${NOT_RANGE_END}\b([3-9]|1\d)\s*\+?\s*(ans|years?)\s*(minimum|d'?experience|of experience|experience|exp\b)`,
 );
-export const JUNIOR = /\b(junior|debutant|debutante|graduate|entry[- ]level|jeune diplome|fresh grad|new grad)\b/;
+export const JUNIOR = /\b(junior|debutant|debutante|graduate|entry[- ]level|jeune diplome|fresh grad|new grad|trainee|traineeship)\b/;
 
 // ---------- location tiers ----------
 export interface LocationRules {
