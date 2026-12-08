@@ -33,6 +33,25 @@ test("provider keys: Settings beats .env.local, unknown names are refused, backu
   }
 });
 
+test("online: stored keys are sealed and only open with the same secret; the owner's environment is never used", async () => {
+  const { envKey, openSecret, sealSecret } = await import("./provider-keys");
+  const secret = "s".repeat(32);
+  const sealed = sealSecret("sk-user-key", secret);
+  assert.ok(sealed.startsWith("enc1:") && !sealed.includes("sk-user-key"));
+  assert.notEqual(sealSecret("sk-user-key", secret), sealed); // fresh IV each time
+  assert.equal(openSecret(sealed, secret), "sk-user-key");
+  assert.equal(openSecret(sealed, "t".repeat(32)), "");
+  assert.equal(openSecret(sealed.slice(0, -2) + "AA", secret), "");
+  assert.equal(openSecret("enc1:garbage", secret), "");
+  process.env.KHEDMA_TEST_KEY = "owner-key";
+  try {
+    assert.equal(envKey("KHEDMA_TEST_KEY", false), "owner-key");
+    assert.equal(envKey("KHEDMA_TEST_KEY", true), "");
+  } finally {
+    delete process.env.KHEDMA_TEST_KEY;
+  }
+});
+
 test("scan errors read as short reasons in the UI language; LinkedIn runs use it too", async () => {
   const { dicts } = await import("./i18n/dict");
   const { errorReason } = await import("../components/sources/error-reason");
