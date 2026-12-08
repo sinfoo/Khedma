@@ -8,6 +8,7 @@ import { fillPlaceholders } from "@/lib/ai/placeholders";
 import { detectLanguage } from "@/lib/ai/heuristic";
 import { docFacts } from "@/lib/apply/doc-facts";
 import { getDocStyle } from "@/lib/cv/doc-style-store";
+import { HOSTED } from "@/lib/hosted";
 
 /**
  * Download the tailored CV or cover letter: ?doc=cv|letter&format=pdf|docx|md|txt[&paper=a4|letter][&inline=1]
@@ -29,8 +30,9 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
   const p = sp.get("paper");
   const paper = p === "a4" || p === "letter" ? p : (paperForLocation(job.location) ?? paperFor(getProfileExtra().places.countries));
   if (format === "pdf") {
-    const pdf = await printDoc(new URL(req.url).port || process.env.PORT || "3000", id, doc, paper).catch(() => null);
-    if (!pdf) return new Response("No PDF printer available", { status: 501 });
+    // Online there is no browser on the server: the print page itself opens the browser's "Save as PDF".
+    const pdf = HOSTED ? null : await printDoc(new URL(req.url).port || process.env.PORT || "3000", id, doc, paper).catch(() => null);
+    if (!pdf) return Response.redirect(new URL(`/print/${id}?doc=${doc}&paper=${paper}`, req.url), 303);
     // The name the document itself carries (first line), else the profile's.
     const first = md.split("\n").map((l) => l.replace(/[*#_\\]/g, "").trim()).find(Boolean) ?? "";
     const who = /^[\p{L}' -]{3,40}$/u.test(first) && first.split(" ").length <= 5 ? first : getProfile().name || "Candidat";
