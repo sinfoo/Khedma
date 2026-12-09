@@ -46,7 +46,9 @@ export default async function CvPage({ searchParams }: PageProps<"/app/profile/c
       `SELECT j.id, j.title, j.company, (a.id IS NOT NULL) AS applied FROM jobs j LEFT JOIN applications a ON a.job_id = j.id
        WHERE j.archived = 0 ORDER BY applied DESC, j.created_at DESC, j.id DESC LIMIT 60`,
     )
-    .all() as unknown as OfferOption[];
+    .all()
+    // node:sqlite rows have a null prototype, which a client component refuses: copy them into plain objects.
+    .map((r) => ({ ...r })) as unknown as OfferOption[];
   if (job && !offers.some((o) => o.id === job.id)) offers.unshift({ id: job.id, title: job.title, company: job.company, applied: 0 });
   return (
     <>
