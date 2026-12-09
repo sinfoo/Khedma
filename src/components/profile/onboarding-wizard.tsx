@@ -7,6 +7,7 @@ import { useT } from "@/lib/i18n/client";
 import { fmt } from "@/lib/i18n/dict";
 import { useToast } from "@/components/kit/toast";
 import { setLocale, setTheme } from "@/app/actions/prefs";
+import { rememberPrefs } from "@/app/actions/account";
 import { adaptToCv, aiStatus, finishOnboarding, saveProfileDraft, setOnboardingStep } from "@/app/actions/profile";
 import { useScan } from "@/components/sources/use-scan";
 import { ROLE_SUGGESTIONS, cvContact, mergeSkills, suggestHeadline } from "@/lib/cv/model";
@@ -17,7 +18,10 @@ import { CvImporter } from "./cv-importer";
 import type { UploadMeta } from "./cv-upload";
 import { AvailabilityField, TypesField, type DraftState } from "./profile-editor";
 
-const STEPS = ["prefs", "you", "cv", "targets", "ai"] as const;
+// The CV comes before "About you": its name, e-mail and phone fill that step, so it only asks for what is missing.
+const STEPS = ["prefs", "cv", "you", "targets", "ai"] as const;
+/** Rough minutes a step takes, for the "about N min left" hint. */
+const STEP_MIN = 0.6;
 const LEVELS = {
   fr: ["Cycle préparatoire", "1re année ingénieur", "2e année ingénieur", "3e année ingénieur (PFE)", "Mastère"],
   en: ["Preparatory cycle", "1st year engineering", "2nd year engineering", "3rd year engineering (PFE)", "Master's"],
@@ -160,11 +164,14 @@ export function OnboardingWizard({
           else finish(true);
         }}
       >
-        <p className="text-[0.75rem] font-semibold text-muted">{step} / {STEPS.length}</p>
+        <p className="text-[0.75rem] font-semibold text-muted">
+          {step} / {STEPS.length} · {fmt(o.timeLeft, { n: Math.max(1, Math.round((STEPS.length - step + 1) * STEP_MIN)) })}
+        </p>
         <h2 id="step-h" ref={heading} tabIndex={-1} className="mt-1.5 text-[1.5rem] leading-tight tracking-[-0.02em] !outline-none">
           {o.steps[key]}
         </h2>
-        <p className="mt-1.5 mb-5 text-muted">{key === "prefs" ? o.prefs.intro : key === "you" ? o.you.intro : key === "cv" ? o.cv.intro : key === "targets" ? o.targets.intro : o.ai.intro}</p>
+        <p className="mt-1.5 text-muted">{key === "prefs" ? o.prefs.intro : key === "you" ? o.you.intro : key === "cv" ? o.cv.intro : key === "targets" ? o.targets.intro : o.ai.intro}</p>
+        <p className="mt-1 mb-5 text-sm text-ink-2">{o.why[key]}</p>
 
         {key === "prefs" && (
           <div className="space-y-6">
@@ -178,7 +185,18 @@ export function OnboardingWizard({
                   ] as const
                 ).map(([v, name, sub]) => (
                   <label key={v} className="card flex cursor-pointer items-center gap-3 p-3.5 has-checked:!border-accent has-checked:!bg-accent-soft">
-                    <input type="radio" name="lang" className="accent-[var(--accent)]" checked={locale === v} onChange={() => start(() => setLocale(v))} />
+                    <input
+                      type="radio"
+                      name="lang"
+                      className="accent-[var(--accent)]"
+                      checked={locale === v}
+                      onChange={() =>
+                        start(async () => {
+                          await setLocale(v);
+                          await rememberPrefs(); // online: the account keeps it for other devices
+                        })
+                      }
+                    />
                     <span lang={v}>
                       <span className="block font-semibold">{name}</span>
                       <span className="block text-sm text-muted">{sub}</span>
@@ -205,7 +223,10 @@ export function OnboardingWizard({
                       checked={theme === v}
                       onChange={() => {
                         setThemeState(v);
-                        start(() => setTheme(v));
+                        start(async () => {
+                          await setTheme(v);
+                          await rememberPrefs();
+                        });
                       }}
                     />
                     <Icon size={20} aria-hidden="true" />
@@ -324,12 +345,25 @@ export function OnboardingWizard({
               hint={o.targets.rolesHint}
               values={d.target_roles}
               onChange={(v) => update({ target_roles: v })}
-              suggestions={ROLE_SUGGESTIONS}
+              suggestions={adapted?.roles.length ? [...new Set([...adapted.roles, ...ROLE_SUGGESTIONS])] : ROLE_SUGGESTIONS}
               showSuggestions
               placeholder={p2.f.rolesPh}
             />
             <div role="group" aria-labelledby="w-places-h">
-              <p id="w-places-h" className="label">{p2.f.places}</p>
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <p id="w-places-h" className="label !mb-0">{p2.f.places}</p>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  title={o.presetHint}
+                  onClick={() => {
+                    const places = { countries: ["TN"], cities: [], remote: "yes" as const };
+                    update({ extra: { ...d.extra, places }, target_locations: placesToLocations(places) });
+                  }}
+                >
+                  {o.preset}
+                </button>
+              </div>
               <CountryPicker
                 value={d.extra.places}
                 onChange={(v) => {

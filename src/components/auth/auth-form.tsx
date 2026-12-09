@@ -5,18 +5,24 @@ import { useActionState, useState } from "react";
 import { Check, Copy, Download, Eye, EyeOff } from "lucide-react";
 import { useT } from "@/lib/i18n/client";
 import { resetPassword, signIn, signUp, type AuthResult } from "@/app/actions/account";
+import { PasswordMeter } from "./password-meter";
 
 const ACTIONS = { signin: signIn, signup: signUp, reset: resetPassword };
 
-/** Sign-in, sign-up and reset share one form; sign-up and reset end on the recovery code. */
-export function AuthForm({ mode }: { mode: keyof typeof ACTIONS }) {
+/**
+ * Sign-in, sign-up and reset share one form; sign-up and reset end on the recovery code. `stamp` (sign-up) is the
+ * signed time the page was served, for the time-to-submit check.
+ */
+export function AuthForm({ mode, stamp = "" }: { mode: keyof typeof ACTIONS; stamp?: string }) {
   const { t } = useT();
   const A = t.auth2;
   const [state, action, pending] = useActionState<AuthResult, FormData>(ACTIONS[mode], null);
   // Controlled: React resets a form after its action runs, and a wrong password must not cost the address too.
   const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
-  if (state?.recovery) return <RecoveryCode code={state.recovery} />;
+  // A new account goes on to the welcome wizard; a reset account back to the app.
+  if (state?.recovery) return <RecoveryCode code={state.recovery} next={mode === "signup" ? "/app/welcome" : "/app"} />;
   const err = state?.error ? A.errors[state.error] : null;
   const submit = mode === "signin" ? A.signin.submit : mode === "signup" ? A.signup.submit : A.reset.submit;
   return (
@@ -30,6 +36,7 @@ export function AuthForm({ mode }: { mode: keyof typeof ACTIONS }) {
         <label className="label" htmlFor="auth-email">{A.email}</label>
         <input id="auth-email" name="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete={mode === "signup" ? "email" : "username"} className="input" maxLength={254} />
       </div>
+      {mode === "signup" && <input type="hidden" name="ts" value={stamp} />}
       {mode === "signup" && (
         <div aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden">
           <label htmlFor="auth-website">Website</label>
@@ -50,6 +57,8 @@ export function AuthForm({ mode }: { mode: keyof typeof ACTIONS }) {
           id="auth-password"
           name="password"
           type={show ? "text" : "password"}
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
           required
           minLength={mode === "signin" ? undefined : 10}
           maxLength={256}
@@ -68,7 +77,12 @@ export function AuthForm({ mode }: { mode: keyof typeof ACTIONS }) {
           {show ? <EyeOff size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}
         </button>
         </div>
-        {mode !== "signin" && <p id="auth-password-hint" className="hint mt-1">{A.passwordHint}</p>}
+        {mode !== "signin" && (
+          <>
+            <PasswordMeter value={password} email={email} />
+            <p id="auth-password-hint" className="hint mt-1">{A.passwordHint}</p>
+          </>
+        )}
       </div>
       <button type="submit" className="btn btn-primary btn-lg w-full" disabled={pending} aria-busy={pending}>
         {submit}
@@ -99,7 +113,8 @@ export function AuthForm({ mode }: { mode: keyof typeof ACTIONS }) {
   );
 }
 
-function RecoveryCode({ code }: { code: string }) {
+/** The code, shown once. `next` is where the button leads; without it (account page) the button calls `onDone`. */
+export function RecoveryCode({ code, next, onDone }: { code: string; next?: string; onDone?: () => void }) {
   const { t } = useT();
   const C = t.auth2.code2;
   const [copied, setCopied] = useState(false);
@@ -135,10 +150,12 @@ ${code}
         {C.confirm}
       </label>
       {/* A full load, so the app renders with the new session cookie. Disabled until the code is kept. */}
-      {kept ? (
-        <a href="/app" className="btn btn-primary btn-lg w-full">{C.saved}</a>
+      {kept && next ? (
+        <a href={next} className="btn btn-primary btn-lg w-full">{next === "/app/welcome" ? C.savedSetup : C.saved}</a>
       ) : (
-        <button type="button" className="btn btn-primary btn-lg w-full" disabled>{C.saved}</button>
+        <button type="button" className="btn btn-primary btn-lg w-full" disabled={!kept} onClick={onDone}>
+          {next === "/app/welcome" ? C.savedSetup : next ? C.saved : C.done}
+        </button>
       )}
     </div>
   );
