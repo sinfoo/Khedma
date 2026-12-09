@@ -32,6 +32,12 @@ export function pathsForRoles(roles: string[]): RolePath[] {
   return out;
 }
 
+/** The skill as a whole word of the title: "C" is not in "Docker" nor "C++", "Git" is not in "Digital". */
+export function titleHas(title: string, skill: string): boolean {
+  const w = fold(skill).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`(^|[^a-z0-9+#])${w}([^a-z0-9+#]|$)`).test(fold(title));
+}
+
 /** The same course listed by several catalogs (or twice in one): the first of each title stays. */
 export function dedupeByTitle<T extends { title: string }>(list: T[]): T[] {
   const seen = new Set<string>();

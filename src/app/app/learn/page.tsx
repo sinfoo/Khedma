@@ -10,7 +10,7 @@ import { getProfile, listJobs } from "@/lib/db";
 import { skillMatrix } from "@/lib/repo/insights";
 import { getEngine } from "@/lib/ai";
 import { catalogCounts, coursesMatching, myCourses, refreshCatalog, refreshState, searchCourses, staleSources } from "@/lib/learn/store";
-import { ROLE_PATHS, pathsForRoles } from "@/lib/learn/paths";
+import { ROLE_PATHS, pathsForRoles, titleHas } from "@/lib/learn/paths";
 import { CopyCvLine } from "@/components/learn/progress";
 import { aiRankCourses, learningPaths, recommendCourses } from "@/lib/learn/recommend";
 import { FIELD_KEYS, LEVELS, type CourseLevel, type FieldKey } from "@/lib/learn/model";
@@ -288,10 +288,9 @@ async function Recommended({ t, locale, empty, statusOf }: { t: Dict; locale: Lo
 function RolePaths({ t, role }: { t: Dict; role: string }) {
   const m = t.learn2.roles;
   const path = ROLE_PATHS.find((p) => p.key === role) ?? pathsForRoles(getProfile().target_roles)[0] ?? ROLE_PATHS[0];
-  const fold = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   const cost = { free: 0, coupon: 1, freemium: 2, paid: 3 } as const;
   const steps = path.skills.map((skill) => {
-    const pool = coursesMatching([skill], 30).filter((c) => fold(c.title).includes(fold(skill)));
+    const pool = coursesMatching([skill], 30).filter((c) => titleHas(c.title, skill));
     return { skill, course: pool.sort((a, b) => cost[a.price] - cost[b.price])[0] ?? null };
   });
   return (

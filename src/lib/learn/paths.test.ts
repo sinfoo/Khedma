@@ -1,6 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { dedupeByTitle, pathsForRoles } from "./paths";
+import { dedupeByTitle, pathsForRoles, titleHas } from "./paths";
+
+test("a role-path step matches its skill as a whole word only", () => {
+  assert.ok(titleHas("Programmation en C pour l'embarqué", "C"));
+  assert.ok(!titleHas("Docker for beginners", "C"));
+  assert.ok(!titleHas("C++ fundamentals", "C"));
+  assert.ok(!titleHas("Digital marketing", "Git"));
+  assert.ok(titleHas("Node.js: the complete guide", "Node.js"));
+});
 
 test("target roles pick their learning paths, in French or English, as whole words", () => {
   assert.deepEqual(pathsForRoles(["Analyste de données", "Développeur Web"]).map((p) => p.key), ["data-analyst", "web-developer"]);
