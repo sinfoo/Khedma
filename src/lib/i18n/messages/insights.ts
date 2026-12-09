@@ -65,9 +65,10 @@ export default defineMessages({
       goalLabel: "Applications per week",
       goalSaved: "Weekly goal updated",
       getStarted: "Get started",
-      getStartedLead: "Four steps to your first well-aimed application.",
+      getStartedLead: "Five steps to your first well-aimed application.",
       steps: {
         profile: { t: "Complete your profile", d: "Add your CV and list your skills: every score depends on it.", cta: "Open profile" },
+        targets: { t: "Set your targets", d: "The roles you want: the scan searches for them and ranks offers by them.", cta: "Choose roles" },
         offers: { t: "Find offers", d: "Scan the job boards for your roles and countries, or load the demo set.", cta: "Scan" },
         evaluated: { t: "Score the best matches", d: "Optional, but it ranks them: each offer gets a 1–5 fit and a verdict.", cta: "Score the best 20" },
         applied: { t: "Apply", d: "Prepare the CV and letter for the best one, send it, and Khedma reminds you to follow up.", cta: "See the best offers" },
@@ -404,9 +405,10 @@ export default defineMessages({
       goalLabel: "Candidatures par semaine",
       goalSaved: "Objectif mis à jour",
       getStarted: "Bien démarrer",
-      getStartedLead: "Quatre étapes jusqu'à une première candidature bien ciblée.",
+      getStartedLead: "Cinq étapes jusqu'à une première candidature bien ciblée.",
       steps: {
         profile: { t: "Complétez votre profil", d: "Ajoutez votre CV et listez vos compétences : chaque score en dépend.", cta: "Ouvrir le profil" },
+        targets: { t: "Fixez vos objectifs", d: "Les postes visés : le scan les cherche et classe les offres selon eux.", cta: "Choisir des postes" },
         offers: { t: "Trouvez des offres", d: "Scannez les sites d'emploi pour vos postes et vos pays, ou chargez les offres de démo.", cta: "Scanner" },
         evaluated: { t: "Évaluez les meilleures", d: "Facultatif, mais ça les classe : chaque offre reçoit un score de 1 à 5 et un verdict.", cta: "Évaluer les 20 meilleures" },
         applied: { t: "Postulez", d: "Préparez le CV et la lettre pour la meilleure, envoyez-la, et Khedma vous rappelle de relancer.", cta: "Voir les meilleures offres" },

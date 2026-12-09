@@ -46,7 +46,9 @@ export default async function TodayPage() {
   const first = d.name.trim().split(/\s+/)[0];
   // The scoring backlog is optional work, not something that "needs you".
   const urgent = d.focus.filter((f) => f.kind !== "unevaluated").length;
-  const fresh = !(d.setup.profile && d.setup.offers && d.setup.evaluated && d.setup.applied);
+  // Targets are read here: the roles are on the profile, and getToday's setup predates that step.
+  const setup = { ...d.setup, targets: profile.target_roles.length > 0 };
+  const fresh = !Object.values(setup).every(Boolean);
   const W = 7;
   const kpis = [
     { label: m.kpis.offers, value: d.kpis.offers[W], trend: d.kpis.offers },
@@ -84,7 +86,7 @@ export default async function TodayPage() {
 
       <div className="grid grid-cols-1 items-start gap-7 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <section aria-labelledby="next-h" className="min-w-0">
-          {fresh && <GetStarted t={t} setup={d.setup} />}
+          {fresh && <GetStarted t={t} setup={setup} />}
 
           <div className="mb-3 flex items-baseline justify-between">
             <h2 id="next-h" className="text-[1.25rem] tracking-[-0.015em]">{m.upNext}</h2>
@@ -394,11 +396,12 @@ function FocusCard({ f, t, locale, today, i, online }: { f: FocusItem; t: T; loc
   );
 }
 
-function GetStarted({ t, setup }: { t: T; setup: Record<"profile" | "offers" | "evaluated" | "applied", boolean> }) {
+function GetStarted({ t, setup }: { t: T; setup: Record<"profile" | "targets" | "offers" | "evaluated" | "applied", boolean> }) {
   const m = t.insights2.today;
   // The loop ends with sending, not tracking: the last step is "Apply".
   const steps = [
     { k: "profile" as const, href: "/app/profile" },
+    { k: "targets" as const, href: "/app/profile#f-roles" },
     { k: "offers" as const, href: "/app/sources" },
     { k: "evaluated" as const, href: "/app/jobs?evaluate=1" },
     { k: "applied" as const, href: "/app/jobs" },
