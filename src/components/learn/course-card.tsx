@@ -6,6 +6,7 @@ import { fmt, type Dict } from "@/lib/i18n/dict";
 import { SOURCE_NAMES } from "@/lib/learn/directory";
 import type { Course } from "@/lib/learn/model";
 import type { Reason } from "@/lib/learn/recommend";
+import { CourseProgress } from "./progress";
 
 const PRICE_TONE: Record<Course["price"], string> = { free: "chip-success", coupon: "chip-success", freemium: "chip-accent", paid: "" };
 
@@ -15,7 +16,7 @@ export function duration(t: Dict, min: number | null): string | null {
 }
 
 /** One course: title, who teaches it, honest price and certificate, length, language, and why it was picked. */
-export function CourseCard({ c, t, reasons, why }: { c: Course; t: Dict; reasons?: Reason[]; why?: string }) {
+export function CourseCard({ c, t, reasons, why, status }: { c: Course; t: Dict; reasons?: Reason[]; why?: string; status?: "started" | "done" | null }) {
   const m = t.learn2;
   const d = duration(t, c.duration_min);
   const r = reasons?.slice(0, 3).map((x) =>
@@ -71,6 +72,7 @@ export function CourseCard({ c, t, reasons, why }: { c: Course; t: Dict; reasons
           </li>
         )}
       </ul>
+      {status !== undefined && <CourseProgress c={{ url: c.url, title: c.title, provider: c.provider, cert: c.cert }} status={status} />}
       </div>
     </li>
   );

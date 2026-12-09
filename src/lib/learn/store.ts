@@ -2,7 +2,8 @@
 import { userState } from "@/lib/accounts";
 import { db, kvGet, kvSet, migrate } from "../db";
 import { COURSE_SOURCES } from "./sources";
-import { courseHaystack, searchWords, wordPattern, type CertKind, type Course, type FieldKey, type NewCourse, type PriceKind } from "./model";
+import { courseHaystack, searchWords, wordPattern, type CertKind, type Course, type CourseLevel, type FieldKey, type NewCourse, type PriceKind } from "./model";
+import { dedupeByTitle } from "./paths";
 
 type Row = Record<string, unknown>;
 const WEEK = 7 * 86_400_000;
@@ -146,6 +147,7 @@ export interface CourseQuery {
   lang?: string | null;
   source?: string | null;
   maxHours?: number | null;
+  level?: CourseLevel | null;
   limit?: number;
   offset?: number;
 }
@@ -167,6 +169,7 @@ export function searchCourses(f: CourseQuery): { courses: Course[]; total: numbe
   if (f.lang) cond("languages LIKE ?", `%"${f.lang}"%`);
   if (f.source) cond("source = ?", f.source);
   if (f.maxHours) cond("(duration_min IS NULL OR duration_min <= ?)", f.maxHours * 60);
+  if (f.level) cond("level = ?", f.level);
   const sql = where.join(" AND ");
   const total = (db().prepare(`SELECT COUNT(*) AS n FROM courses WHERE ${sql}`).get(...args) as { n: number }).n;
   // Title hits first, then free before paid, then shorter first.
@@ -183,7 +186,9 @@ export function searchCourses(f: CourseQuery): { courses: Course[]; total: numbe
   const rows = db()
     .prepare(query)
     .all(...params, Math.min(f.limit ?? 30, 100), f.offset ?? 0) as Row[];
-  return { courses: rows.map(toCourse), total };
+  // ponytail: duplicates are dropped within the page, so a page can show a few fewer than asked and the total counts them;
+  // a stored title key with a GROUP BY would fix both.
+  return { courses: dedupeByTitle(rows.map(toCourse)), total };
 }
 
 /** Courses per field and per source, for the page's chips. */
@@ -219,4 +224,24 @@ export function coursesMatching(words: string[], perWord = 60): Course[] {
     for (const r of st.all(` ${w}%`, today, wordPattern(w), perWord) as Row[]) if (!byId.has(r.id as number)) byId.set(r.id as number, toCourse(r));
   }
   return [...byId.values()];
+}
+
+// ---------- the student's own courses: started, done (kv, by URL: catalog ids change at every refresh) ----------
+export const PROGRESS_STATES = ["started", "done"] as const;
+export type ProgressState = (typeof PROGRESS_STATES)[number];
+export interface MyCourse {
+  url: string;
+  title: string;
+  provider: string;
+  cert: CertKind;
+  status: ProgressState;
+  at: string;
+}
+const MINE_KEY = "learn:mine";
+export const myCourses = (): MyCourse[] => Object.values(kvGet<Record<string, MyCourse>>(MINE_KEY, {})).sort((a, b) => b.at.localeCompare(a.at));
+export function setMyCourse(c: Omit<MyCourse, "at" | "status">, status: ProgressState | null, now = new Date().toISOString()): void {
+  const all = kvGet<Record<string, MyCourse>>(MINE_KEY, {});
+  if (status) all[c.url] = { ...c, status, at: now };
+  else delete all[c.url];
+  kvSet(MINE_KEY, all);
 }
