@@ -428,7 +428,7 @@ function AiStep() {
     });
   useEffect(() => {
     let live = true;
-    aiStatus().then((r) => live && setS(r));
+    aiStatus().then((r) => live && setS(r)).catch(() => {});
     return () => {
       live = false;
     };
