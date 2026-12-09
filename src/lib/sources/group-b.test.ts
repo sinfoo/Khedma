@@ -27,19 +27,20 @@ test("get in IT: __NEXT_DATA__ offers, topics picked from keywords", () => {
   assert.equal(getinitUrl(36), "https://www.get-in-it.de/jobsuche?thematicPriority=36");
 });
 
-test("StudySmarter: WP Job Manager cards -> contract, pay, relative date", () => {
-  const jobs = parseStudySmarter(JSON.parse(fx("studysmarter-list.json")).html, new Date("2026-10-25T12:00:00Z"));
-  assert.equal(jobs.length, 3);
+test("StudySmarter: search island props -> contract, pay, relative date", () => {
+  const jobs = parseStudySmarter(fx("studysmarter-search.html"), new Date("2026-12-09T12:00:00Z"))!;
+  assert.equal(jobs.length, 2);
   const j = jobs[0];
-  assert.equal(j.title, "Werkstudent Consumer Finance (m/w/d)");
-  assert.equal(j.company, "HomeServe Gruppe Deutschland");
-  assert.equal(j.location, "Frankfurt am Main, Germany");
-  assert.equal(j.type, "stage");
-  assert.equal(j.description, "Contract: Werkstudent\nPay: 15 € / Stunde");
-  assert.equal(j.posted_at, "2026-10-24");
-  assert.match(j.url, /^https:\/\/talents\.studysmarter\.de\/companies\//);
-  assert.equal(jobs[1].type, "stage", "Praktikum");
-  assert.equal(studysmarterUrl("informatik"), "https://talents.studysmarter.de/jm-ajax/get_listings/?search_keywords=informatik&per_page=50&page=1");
+  assert.equal(j.title, "Informatikerin / Informatiker (m/w/d)");
+  assert.equal(j.company, "Bundeswehr");
+  assert.equal(j.location, "Bonn");
+  assert.equal(j.description, "Contract: Vollzeit");
+  assert.equal(j.posted_at, "2026-12-09");
+  assert.match(j.url, /^https:\/\/talents\.studysmarter\.de\/companies\/bundeswehr\//);
+  assert.equal(jobs[1].description, "Contract: Duales Studium\nPay: 76950 - 94050 € / Jahr (geschätzt)");
+  assert.equal(parseStudySmarter("<html><body>404</body></html>"), null, "no island = layout changed");
+  assert.equal(studysmarterUrl("informatik"), "https://talents.studysmarter.de/jobs/?keyword=informatik");
+  assert.equal(studysmarterUrl("data", 2), "https://talents.studysmarter.de/jobs/?keyword=data&page=2");
 });
 
 test("IamExpat: cards -> employer from the logo, city + country, posted date", () => {

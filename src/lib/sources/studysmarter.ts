@@ -1,62 +1,79 @@
-// StudySmarter Talents (talents.studysmarter.de): German internships, working-student and entry jobs.
-// Its job list is WP Job Manager: GET /jm-ajax/get_listings/ answers {found_jobs, max_num_pages, html} with the cards
-// (title, company, place, contract, pay). robots.txt allows it (only /wp/, /wp-json/, /feed/… are disallowed).
-// Posting pages carry JobPosting JSON-LD.
+// StudySmarter Talents (talents.studysmarter.de): internships, working-student and entry jobs in German-speaking
+// countries. The /jobs/?keyword= search page (Astro) server-renders its first results in the search-region island's
+// props, 10 per page. robots.txt allows /jobs/. Posting pages carry JobPosting JSON-LD.
 import type { NewJob } from "../db";
 import type { SourceKind } from "../types";
 import { extractTags, guessRemote, guessType } from "./classify";
 import { decodeEntities } from "./html";
-import { getJson, sleep } from "./http";
+import { getText, sleep } from "./http";
 
-export const studysmarterUrl = (keywords: string, page = 1) =>
-  `https://talents.studysmarter.de/jm-ajax/get_listings/?${new URLSearchParams({ search_keywords: keywords, per_page: "50", page: String(page) })}`;
+export const studysmarterUrl = (keyword: string, page = 1) =>
+  `https://talents.studysmarter.de/jobs/?${new URLSearchParams({ keyword, ...(page > 1 && { page: String(page) }) })}`;
 
-export interface StudySmarterPayload { found_jobs?: boolean; max_num_pages?: number; html?: string }
+interface SsJob { id?: number; title?: string; companyName?: string; link?: string; jobTypes?: { name?: string }[]; remote?: string; locations?: string[]; salary?: { formatted?: string } | null; postedLabel?: string }
 
-const clean = (s: string) => decodeEntities(s.replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim();
+/** Astro island props: every value is a [type, value] pair; type 1 is an array of pairs, type 0 a plain value or object of pairs. */
+function astro(pair: unknown): unknown {
+  if (!Array.isArray(pair)) return pair;
+  const [t, v] = pair as [number, unknown];
+  if (t === 1 && Array.isArray(v)) return v.map(astro);
+  if (t === 0 && v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, astro(x)]));
+  return v;
+}
 
-export function parseStudySmarter(html: string, now = new Date()): NewJob[] {
-  const out: NewJob[] = [];
-  for (const c of html.split(/<div class="c-job-card"/).slice(1)) {
-    const url = /href="(https:\/\/talents\.studysmarter\.de\/companies\/[^"]+)"/.exec(c)?.[1];
-    const title = clean(/class="c-job-card__title[^"]*"[^>]*>([\s\S]*?)<\/h4>/.exec(c)?.[1] ?? "");
-    if (!url || !title) continue;
-    const company = clean(/class="c-job-card__company-name"[^>]*>([\s\S]*?)<\/p>/.exec(c)?.[1] ?? "");
-    const pins = [...c.matchAll(/<p class="c-job-card__pin-list"([^>]*)>([\s\S]*?)<\/p>/g)];
-    const place = pins.find((p) => p[1].includes("location-root"));
-    const cities = place ? [...place[2].matchAll(/<span>([\s\S]*?)<\/span>/g)].map((m) => clean(m[1])).filter(Boolean) : [];
-    const rest = pins.filter((p) => p !== place).map((p) => clean(p[2])).filter(Boolean);
-    const pay = rest.find((p) => /€|eur\b/i.test(p));
-    const contract = rest.filter((p) => p !== pay).join(", ");
-    const days = Number(/data-publish-days="(\d+)"/.exec(c)?.[1]);
-    const posted = Number.isFinite(days) ? new Date(now.getTime() - days * 86_400_000).toISOString().slice(0, 10) : null;
-    const location = cities.length ? `${cities.slice(0, 3).join(" · ")}, Germany` : "Germany";
-    out.push({
+/** "Posted 2 Stunden ago", "Posted 3 Tagen ago" -> a date; null when it says nothing usable. */
+function postedOn(label = "", now: Date): string | null {
+  const m = /(\d+)\s*(minute|stunde|hour|tag|day|woche|week)/i.exec(label);
+  if (!m) return null;
+  const days = /tag|day/i.test(m[2]) ? Number(m[1]) : /woche|week/i.test(m[2]) ? Number(m[1]) * 7 : 0;
+  return new Date(now.getTime() - days * 86_400_000).toISOString().slice(0, 10);
+}
+
+/** Search page HTML -> offers; null when the page has no search island (layout changed). */
+export function parseStudySmarter(html: string, now = new Date()): NewJob[] | null {
+  const props = /<astro-island\b[^>]*component-url="\/_astro\/search-region[^"]*"[^>]*\bprops="([^"]*)"/.exec(html)?.[1];
+  if (!props) return null;
+  let jobs: SsJob[];
+  try {
+    jobs = ((astro([0, JSON.parse(decodeEntities(props))]) as { jobs?: { jobs?: SsJob[] } }).jobs?.jobs ?? []);
+  } catch {
+    return null;
+  }
+  return jobs.flatMap((j) => {
+    const title = j.title?.trim();
+    if (!title || !j.link?.startsWith("https://talents.studysmarter.de/companies/")) return [];
+    const contract = (j.jobTypes ?? []).map((t) => t.name).filter(Boolean).join(", ");
+    const pay = j.salary?.formatted;
+    const cities = (j.locations ?? []).filter(Boolean);
+    return [{
       title,
-      company: company || "StudySmarter",
-      location,
-      remote: guessRemote(`${title} ${cities.join(" ")}`),
-      url,
+      company: j.companyName?.trim() || "StudySmarter",
+      location: cities.slice(0, 3).join(" · "),
+      remote: j.remote === "completely" || guessRemote(`${title} ${cities.join(" ")}`),
+      url: j.link,
       source: "studysmarter" as SourceKind,
       type: guessType(`${title} ${contract}`),
       description: [contract && `Contract: ${contract}`, pay && `Pay: ${pay}`].filter(Boolean).join("\n"),
       tags: extractTags(title),
-      posted_at: posted,
+      posted_at: postedOn(j.postedLabel, now),
       deadline: null,
-    });
-  }
-  return out;
+    }];
+  });
 }
 
 export async function scan(_handle: string, keywords: string[] = []): Promise<{ jobs: NewJob[]; error?: string }> {
   const seen = new Map<string, NewJob>();
   let error: string | undefined;
-  // ponytail: first page (50 cards) of the first 3 keywords; the board sorts newest first.
+  // ponytail: 3 pages (30 offers) of the first 3 keywords; the board sorts newest first.
   for (const kw of (keywords.length ? keywords : ["informatik"]).slice(0, 3)) {
-    const { data, error: e } = await getJson<StudySmarterPayload>(studysmarterUrl(kw));
-    if (e) error = e;
-    for (const j of parseStudySmarter(data?.html ?? "")) if (!seen.has(j.url)) seen.set(j.url, j);
-    await sleep(1000);
+    for (let page = 1; page <= 3; page++) {
+      const { text, error: e } = await getText(studysmarterUrl(kw, page), "text/html");
+      const jobs = e ? [] : parseStudySmarter(text);
+      if (e || !jobs) error = e ?? "page layout changed (no job list in the HTML)";
+      for (const j of jobs ?? []) if (!seen.has(j.url)) seen.set(j.url, j);
+      await sleep(1000);
+      if (!jobs || jobs.length < 10) break;
+    }
   }
   return { jobs: [...seen.values()], error: seen.size ? undefined : error };
 }
