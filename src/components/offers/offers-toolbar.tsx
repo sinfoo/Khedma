@@ -218,7 +218,7 @@ export function OffersToolbar({
 
   return (
     <div className="no-print" role="search" aria-label={o.filters}>
-      {/* Sticky on wide screens, where the row fits on one line; the bulk bar sits right under it. */}
+      {/* Sticky on wide screens, where the row fits on one line; the bulk bar (z-30) covers it while a selection is active. */}
       <div className="mb-3 flex flex-wrap items-center gap-2.5 xl:sticky xl:top-[60px] xl:z-20 xl:-mx-2 xl:bg-bg/95 xl:px-2 xl:py-1.5 xl:backdrop-blur">
         <div className="relative min-w-0 flex-1 basis-56 sm:max-w-[380px]">
           <Search size={15} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />

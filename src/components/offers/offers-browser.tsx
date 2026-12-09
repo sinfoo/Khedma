@@ -203,7 +203,12 @@ export function OffersBrowser({
       setSelected(new Set());
       toast.success(fmt(merged ? o.toastMerged : to ? o.toastArchived : o.toastRestored, { n }), undefined, {
         label: o.undo,
-        onClick: () => startAction(async () => void (await archiveOffers(ids, !to))),
+        onClick: () =>
+          startAction(async () => {
+            // An undone hide is not a "less like this".
+            if (to && !merged) void markOffers(ids, null).catch(() => {});
+            await archiveOffers(ids, !to);
+          }),
       });
     });
   };
@@ -450,7 +455,7 @@ export function OffersBrowser({
       )}
 
       {sel.length > 0 && (
-        <div role="region" aria-label={o.bulkLabel} className="card sticky top-[60px] z-20 mb-3 flex flex-wrap items-center gap-2 p-2.5 shadow-[var(--shadow)]">
+        <div role="region" aria-label={o.bulkLabel} className="card sticky top-[60px] z-30 mb-3 flex flex-wrap items-center gap-2 p-2.5 shadow-[var(--shadow)]">
           <span className="px-2 text-sm font-semibold tabular">{fmt(o.selected, { n: sel.length })}</span>
           <button type="button" className="btn btn-ghost btn-sm" disabled={!!progress} onClick={() => void evaluate(evalItems(sel))}>
             <Sparkles size={14} aria-hidden="true" /> {o.evaluate}
