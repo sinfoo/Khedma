@@ -8,7 +8,7 @@ import { planSearch, planSources, runLabel } from "./plan";
 import { buildFilter, compileKeyword, compilePositives, compileLocation, locationRules, titleMatch } from "./filter";
 import { companyKey, scoreJob } from "./rank";
 import { buildTiers } from "./tiers";
-import { normalizePrefs } from "./prefs";
+import { expandSynonyms, normalizePrefs } from "./prefs";
 import { expiredDeadline, urgentDeadline } from "./sweep";
 
 const job = (over: Partial<NewJob>): NewJob => ({
@@ -294,4 +294,17 @@ test("filter: an unreadable place only passes from a board of a chosen country",
   assert.equal(keep("NYC Soho", "hackernews"), false);
   assert.equal(keep("", "rss"), false);
   assert.equal(keep("Onsite/hybrid", "jobbank"), true);
+});
+
+test("user synonyms widen the title filter", () => {
+  const lines = normalizePrefs({ synonyms: ["Data analyst = analyste de données, analyste data", "no equals sign", 3] }).synonyms;
+  assert.deepEqual(lines, ["data analyst = analyste de données = analyste data"]);
+  assert.deepEqual(expandSynonyms(["Data analyst junior"], lines), ["Data analyst junior", "analyste de données junior", "analyste data junior"]);
+  assert.deepEqual(expandSynonyms(["database admin"], lines), ["database admin"], "whole words only");
+  const profile = { target_roles: [], target_types: ["stage" as const] };
+  const job = { title: "Stage intégrateur HTML", company: "A", description: "", location: "", remote: false, type: "stage" as const, posted_at: null };
+  const places = { countries: [], remote: "yes" as const };
+  assert.equal(buildFilter({ keywords: ["développeur web"], profile, places }).decide(job).keep, false);
+  const syn = normalizePrefs({ synonyms: ["développeur web = intégrateur"] });
+  assert.equal(buildFilter({ keywords: ["développeur web"], profile, places, prefs: syn }).decide(job).keep, true);
 });
