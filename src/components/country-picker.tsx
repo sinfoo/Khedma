@@ -5,6 +5,7 @@ import { Check, Globe2, Search, Wifi } from "lucide-react";
 import { useT } from "@/lib/i18n/client";
 import { COUNTRIES, REMOTE_CODE, TN_CITIES, countryName } from "@/lib/geo";
 import { fold } from "@/lib/sources/classify";
+import { fmt } from "@/lib/i18n/dict";
 
 export interface Places {
   countries: string[];
@@ -13,6 +14,15 @@ export interface Places {
 }
 
 const FEATURED = ["TN", "FR", "DE", "CA", "BE", "CH", "NL", "GB", "AE", "QA", "MA", "US"];
+/** The full list, grouped: a long flat list of 56 flags is hard to scan. */
+const REGIONS = {
+  maghreb: ["TN", "MA", "DZ", "LY", "EG"],
+  europe: ["FR", "DE", "BE", "CH", "NL", "LU", "GB", "IE", "IT", "ES", "PT", "AT", "SE", "NO", "DK", "FI", "IS", "CZ", "PL", "SK", "SI", "HR", "HU", "RO", "BG", "GR", "EE", "LV", "LT", "TR"],
+  gulf: ["AE", "QA", "SA", "KW", "OM", "BH"],
+  americas: ["CA", "US", "MX", "BR", "CL"],
+  asia: ["JP", "KR", "SG", "MY", "IN", "AU", "NZ"],
+  africa: ["SN", "CI", "CM"],
+} as const;
 
 /**
  * "Where do you want to apply?" — flag chips for the usual destinations of ENIT students,
@@ -29,9 +39,29 @@ export function CountryPicker({ value, onChange, compact = false }: { value: Pla
   const toggleCity = (city: string) => onChange({ ...value, cities: value.cities.includes(city) ? value.cities.filter((x) => x !== city) : [...value.cities, city] });
   const list = useMemo(() => {
     const needle = fold(q.trim());
-    const base = showAll || needle ? COUNTRIES : COUNTRIES.filter((x) => FEATURED.includes(x.code));
-    return needle ? COUNTRIES.filter((x) => fold(`${x.fr} ${x.en} ${x.code}`).includes(needle)) : base;
-  }, [q, showAll]);
+    return needle ? COUNTRIES.filter((x) => fold(`${x.fr} ${x.en} ${x.code}`).includes(needle)) : COUNTRIES.filter((x) => FEATURED.includes(x.code));
+  }, [q]);
+  const selectRegion = (codes: readonly string[]) => onChange({ ...value, countries: [...new Set([...value.countries, ...codes])] });
+  const chip = (x: (typeof COUNTRIES)[number]) => {
+    const on = value.countries.includes(x.code);
+    return (
+      <li key={x.code}>
+        <button
+          type="button"
+          aria-pressed={on}
+          onClick={() => toggle(x.code)}
+          className={`group flex w-full items-center gap-2 rounded-xl border px-2.5 py-2 text-left text-sm transition-all ${
+            on ? "border-accent bg-accent-soft text-ink shadow-[inset_0_0_0_1px_var(--accent)]" : "border-line bg-surface text-ink-2 hover:border-line-strong hover:-translate-y-px"
+          }`}
+        >
+          <span aria-hidden="true" className="text-lg leading-none">{x.flag}</span>
+          <span className="min-w-0 flex-1 truncate">{x[L]}</span>
+          {on && <Check size={14} aria-hidden="true" className="text-accent-text" />}
+        </button>
+      </li>
+    );
+  };
+  const grid = compact ? "grid-cols-2 sm:grid-cols-3" : "grid-cols-2 sm:grid-cols-3 lg:grid-cols-4";
   const summary = value.countries.map((code) => countryName(code, L)).join(", ");
 
   return (
@@ -52,26 +82,8 @@ export function CountryPicker({ value, onChange, compact = false }: { value: Pla
         </label>
       </div>
 
-      <ul className={`grid gap-1.5 ${compact ? "grid-cols-2 sm:grid-cols-3" : "grid-cols-2 sm:grid-cols-3 lg:grid-cols-4"}`} aria-label={c.countries}>
-        {list.map((x) => {
-          const on = value.countries.includes(x.code);
-          return (
-            <li key={x.code}>
-              <button
-                type="button"
-                aria-pressed={on}
-                onClick={() => toggle(x.code)}
-                className={`group flex w-full items-center gap-2 rounded-xl border px-2.5 py-2 text-left text-sm transition-all ${
-                  on ? "border-accent bg-accent-soft text-ink shadow-[inset_0_0_0_1px_var(--accent)]" : "border-line bg-surface text-ink-2 hover:border-line-strong hover:-translate-y-px"
-                }`}
-              >
-                <span aria-hidden="true" className="text-lg leading-none">{x.flag}</span>
-                <span className="min-w-0 flex-1 truncate">{x[L]}</span>
-                {on && <Check size={14} aria-hidden="true" className="text-accent-text" />}
-              </button>
-            </li>
-          );
-        })}
+      <ul className={`grid gap-1.5 ${grid}`} aria-label={c.countries}>
+        {list.map(chip)}
         <li>
           <button
             type="button"
@@ -86,6 +98,19 @@ export function CountryPicker({ value, onChange, compact = false }: { value: Pla
           </button>
         </li>
       </ul>
+      {!q &&
+        showAll &&
+        (Object.entries(REGIONS) as [keyof typeof REGIONS, readonly string[]][]).map(([key, codes]) => (
+          <section key={key} aria-label={c.regions[key]} className="space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <h4 className="text-xs font-semibold text-ink-2">{c.regions[key]}</h4>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => selectRegion(codes)}>
+                {fmt(c.selectAll, { region: c.regions[key] })}
+              </button>
+            </div>
+            <ul className={`grid gap-1.5 ${grid}`}>{COUNTRIES.filter((x) => codes.includes(x.code) && !FEATURED.includes(x.code)).map(chip)}</ul>
+          </section>
+        ))}
       {!q && !showAll && (
         <button type="button" className="btn btn-ghost btn-sm" onClick={() => setShowAll(true)}>
           <Globe2 size={14} aria-hidden="true" /> {c.more}
