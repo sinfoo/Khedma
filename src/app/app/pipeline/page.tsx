@@ -10,6 +10,8 @@ import { EmptyState, PageHeader } from "@/components/kit";
 import { PipelineBoard, type BoardItem } from "@/components/pipeline-board";
 import { daysSince } from "@/components/pipeline/format";
 import { toView } from "@/components/pipeline/cadence";
+import { AutoArchive } from "@/components/pipeline/auto-archive";
+import { staleApplications } from "@/lib/apps/stale";
 
 export const generateMetadata = pageTitle("pipeline");
 
@@ -55,6 +57,8 @@ export default async function PipelinePage({ searchParams }: PageProps<"/app/pip
     docs: { cv: !!x.cv_md?.trim(), letter: !!x.cover_letter_md?.trim() },
   }));
   const s = pipelineStats(apps, interviews, now);
+  // An application sent and then archived (by hand or after 60 silent days) still counts as sent in the response rate.
+  s.responseRate = pipelineStats(apps.map((x) => (x.status === "discarded" && x.applied_at ? { ...x, status: "applied" as const } : x)), interviews, now).responseRate;
 
   return (
     <>
@@ -72,7 +76,10 @@ export default async function PipelinePage({ searchParams }: PageProps<"/app/pip
           <Link href="/app/jobs" className="btn btn-primary btn-lg">{a.board.emptyCta}</Link>
         </EmptyState>
       ) : (
-        <PipelineBoard items={items} initialView={sp.view === "table" ? "table" : "board"} />
+        <>
+          <AutoArchive count={staleApplications(now).length} />
+          <PipelineBoard items={items} initialView={sp.view === "table" ? "table" : "board"} />
+        </>
       )}
     </>
   );

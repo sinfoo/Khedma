@@ -616,6 +616,11 @@ export default defineMessages({
       open: "Open",
     },
     more: {
+      archive: {
+        note: "Archived automatically: no reply in 60 days.",
+        done: "{n} silent applications archived",
+        body: "Sent more than 60 days ago with no reply and nothing planned. They are under Closed › Discarded.",
+      },
       sent: {
         title: "Sent version · {date}",
         same: "The CV and letter below are unchanged since you sent them.",
@@ -1242,6 +1247,11 @@ export default defineMessages({
       open: "Ouvrir",
     },
     more: {
+      archive: {
+        note: "Archivée automatiquement : pas de réponse en 60 jours.",
+        done: "{n} candidatures sans réponse archivées",
+        body: "Envoyées il y a plus de 60 jours, sans réponse ni rien de prévu. Elles sont dans Clôturées › Abandonnée.",
+      },
       sent: {
         title: "Version envoyée · {date}",
         same: "Ce document n'a pas changé depuis l'envoi.",

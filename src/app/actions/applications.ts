@@ -26,6 +26,7 @@ import { classifyReplyAI } from "@/lib/ai/reply";
 import { draftFollowup, isDraftVariant, type FollowupDraft } from "@/lib/ai/cadence";
 import { parseTs } from "@/lib/apps/cadence";
 import { setSent } from "@/lib/apps/sent";
+import { markKept, staleApplications } from "@/lib/apps/stale";
 import { isReplyKind, MAX_REPLY_CHARS, type ReplyResult } from "@/lib/apps/reply";
 import {
   addReminder as repoAddReminder,
@@ -123,6 +124,35 @@ export async function undoMove(id: number, s: MoveSnapshot): Promise<Result> {
   undoStageChange(id, s);
   if (s.status === "evaluated") setPack(id, { submitted_at: null });
   refresh();
+  return { ok: true };
+}
+
+// ---------- automatic archive ----------
+export type Archived = { id: number; snapshot: MoveSnapshot };
+
+/** Sent 60+ days ago, no reply, nothing planned: moved to "Discarded", each with its undo snapshot. */
+export async function archiveStale(): Promise<Result<{ archived: Archived[] }>> {
+  const { t } = await getDict();
+  const archived: Archived[] = [];
+  for (const id of staleApplications()) {
+    const r = applyStageChange(id, "discarded", t.apps2.reminders.autoFollowup);
+    if (!r) continue;
+    // The note goes with the move: Undo deletes both.
+    r.snapshot.eventIds.push(logEvent(id, "note", t.apps2.more.archive.note));
+    archived.push({ id, snapshot: r.snapshot });
+  }
+  if (archived.length) refresh();
+  return { ok: true, archived };
+}
+
+/** Undo of the automatic archive: back to "Sent", and left alone for another 60 days. */
+export async function restoreArchived(items: Archived[]): Promise<Result> {
+  if (!Array.isArray(items) || items.length > 200) return fail("invalid");
+  for (const x of items) {
+    const r = await undoMove(x?.id, x?.snapshot);
+    if (!r.ok) return r;
+  }
+  markKept(items.map((x) => x.id));
   return { ok: true };
 }
 

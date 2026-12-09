@@ -608,6 +608,12 @@ export function listEvents(applicationId: number): AppEvent[] {
     .all(applicationId) as unknown as AppEvent[];
 }
 
+/** Latest event of every application (any kind): when something last happened on it. */
+export function lastEventAt(): Map<number, string> {
+  const rows = db().prepare("SELECT application_id AS id, MAX(created_at) AS at FROM events GROUP BY application_id").all() as { id: number; at: string }[];
+  return new Map(rows.map((r) => [r.id, r.at]));
+}
+
 // ---------- sources ----------
 export function listSources(): Source[] {
   const rows = db().prepare("SELECT * FROM sources ORDER BY id").all() as Row[];
