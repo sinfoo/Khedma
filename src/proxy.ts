@@ -23,7 +23,8 @@ export function proxy(req: NextRequest) {
     const res = NextResponse.next();
     // Sliding session: an active account stays signed in; the cookie is re-signed at most once a day. GET only, so it
     // never races a server action (POST) that signs out or replaces the session cookie.
-    const fresh = signedIn && req.method === "GET" ? renewSession(token, now, secret) : null;
+    // App pages only: never on public files, whose responses may be cached.
+    const fresh = signedIn && req.method === "GET" && (path === "/app" || path.startsWith("/app/")) ? renewSession(token, now, secret) : null;
     if (fresh) res.cookies.set(SESSION_COOKIE, fresh, SESSION_COOKIE_OPTIONS);
     return res;
   }
