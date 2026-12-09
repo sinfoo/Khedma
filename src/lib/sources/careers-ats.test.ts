@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { detectAtsUrl } from "./ats";
+import { detectAtsInHtml, detectAtsUrl } from "./ats";
 import { mapOracle, oracleApiUrl, parseJobviteList } from "./careers-ats";
 
 const fx = (name: string) => readFileSync(path.join(process.cwd(), "src/lib/sources/fixtures", name), "utf8");
@@ -16,6 +16,12 @@ test("Jobvite and Oracle Recruiting career URLs are tracked as careers sources",
     ats: "Oracle Recruiting",
   });
   assert.equal(detectAtsUrl("https://www.oracle.com/careers/"), null);
+});
+
+test("Homerun boards are read from their public Atom feed, on the subdomain or a custom domain", () => {
+  assert.deepEqual(detectAtsUrl("https://werkenbijcandidgroup.homerun.co/stagiair"), { kind: "rss", handle: "https://feed.homerun.co/werkenbijcandidgroup", label: "Werkenbijcandidgroup", ats: "Homerun" });
+  const page = `<head><link href="https://feed.homerun.co/werkenbijcandidgroup" rel="alternate" type="application/atom+xml" title="Candid"></head>`;
+  assert.deepEqual(detectAtsInHtml(page), { kind: "rss", handle: "https://feed.homerun.co/werkenbijcandidgroup", label: "", ats: "Homerun" });
 });
 
 test("parseJobviteList: one offer per table row, employer from the page title", () => {

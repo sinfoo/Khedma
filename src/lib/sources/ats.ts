@@ -68,6 +68,8 @@ export function detectAtsUrl(raw: string): Detected | null {
   if (host === "join.com" && seg[0] === "companies" && seg[1] && SLUG_RE.test(seg[1])) return { kind: "join", handle: seg[1], label: prettySlug(seg[1]), ats: "JOIN" };
   if ((m = /^([a-z0-9-]+)\.softgarden\.io$/.exec(host)) && !SUB_RESERVED.has(m[1])) return { kind: "softgarden", handle: m[1], label: prettySlug(m[1]), ats: "softgarden" };
   if ((m = /^careers-([a-z0-9-]+)\.icims\.com$/.exec(host))) return { kind: "icims", handle: m[1], label: prettySlug(m[1]), ats: "iCIMS" };
+  // Homerun publishes every company's openings as a public Atom feed.
+  if ((m = /^([a-z0-9-]+)\.homerun\.co$/.exec(host)) && !SUB_RESERVED.has(m[1]) && m[1] !== "feed") return { kind: "rss", handle: `https://feed.homerun.co/${m[1]}`, label: prettySlug(m[1]), ats: "Homerun" };
   // Read as careers pages through their public listing (careers-ats.ts).
   const jv = jobviteSlug(u);
   if (jv) return { kind: "careers", handle: `https://jobs.jobvite.com/${jv}/jobs`, label: prettySlug(jv), ats: "Jobvite" };
@@ -119,6 +121,7 @@ export function detectAtsInHtml(html: string): Detected | null {
     const tag = l[0];
     if (!/type\s*=\s*["']application\/(rss|atom)\+xml["']/i.test(tag)) continue;
     const href = /href\s*=\s*["']([^"']+)["']/i.exec(tag)?.[1];
+    if (href && /^https:\/\/feed\.homerun\.co\//i.test(href)) return { kind: "rss", handle: decodeEntities(href), label: "", ats: "Homerun" };
     if (href && /job|career|carri|offre|emploi|vacanc/i.test(href) && /^https?:\/\//i.test(href)) return { kind: "rss", handle: decodeEntities(href), label: "", ats: "RSS" };
   }
   return null;
