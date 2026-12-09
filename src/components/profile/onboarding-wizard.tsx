@@ -13,6 +13,7 @@ import { useScan } from "@/components/sources/use-scan";
 import { ROLE_SUGGESTIONS, cvContact, mergeSkills, suggestHeadline } from "@/lib/cv/model";
 import { ChipInput } from "./chip-input";
 import { CountryPicker } from "@/components/country-picker";
+import { Combobox } from "@/components/kit/combobox";
 import { placesToLocations } from "@/lib/geo";
 import { CvImporter } from "./cv-importer";
 import type { UploadMeta } from "./cv-upload";
@@ -250,21 +251,18 @@ export function OnboardingWizard({
               <input id="w-school" className="input" value={d.extra.school} onChange={(e) => updateExtra({ school: e.target.value })} />
             </F>
             <F id="w-level" label={p2.f.level}>
-              <input id="w-level" list="w-level-list" className="input" placeholder={p2.f.levelPh} value={d.extra.level} onChange={(e) => updateExtra({ level: e.target.value })} />
-              <datalist id="w-level-list">
-                {LEVELS[locale].map((l) => (
-                  <option key={l} value={l} />
-                ))}
-              </datalist>
+              <span className="relative block">
+                <Combobox id="w-level" className="input" placeholder={p2.f.levelPh} value={d.extra.level} options={LEVELS[locale]} onChange={(v) => updateExtra({ level: v })} />
+              </span>
+            </F>
+            <F id="w-grad" label={p2.f.gradYear}>
+              <input id="w-grad" type="number" inputMode="numeric" min={2020} max={2040} className="input" placeholder={String(new Date().getFullYear() + 1)} value={d.extra.grad_year} onChange={(e) => updateExtra({ grad_year: e.target.value.slice(0, 4) })} />
             </F>
             <div className="sm:col-span-2">
               <F id="w-spec" label={p2.f.specialty}>
-                <input id="w-spec" list="w-spec-list" className="input" placeholder={p2.f.specialtyPh} value={d.extra.specialty} onChange={(e) => updateExtra({ specialty: e.target.value })} />
-                <datalist id="w-spec-list">
-                  {SPECIALTIES[locale].map((l) => (
-                    <option key={l} value={l} />
-                  ))}
-                </datalist>
+                <span className="relative block">
+                  <Combobox id="w-spec" className="input" placeholder={p2.f.specialtyPh} value={d.extra.specialty} options={SPECIALTIES[locale]} onChange={(v) => updateExtra({ specialty: v })} />
+                </span>
               </F>
             </div>
             <div className="sm:col-span-2">

@@ -234,3 +234,11 @@ test("contact details are read from the top of a CV", async () => {
   assert.deepEqual(cvContact("Safwen Bibeni\nÉlève ingénieur\nsafwen.b@gmail.com · +216 21 179 509\n"), { name: "Safwen Bibeni", email: "safwen.b@gmail.com", phone: "+216 21 179 509" });
   assert.deepEqual(cvContact("CURRICULUM VITAE 2026\nno contact"), { name: "", email: "", phone: "" });
 });
+
+test("graduation year keeps only a plausible four-digit year", async () => {
+  const { normalizeExtra } = await import("./model");
+  assert.equal(normalizeExtra({ grad_year: "2027" }).grad_year, "2027");
+  assert.equal(normalizeExtra({ grad_year: "27" }).grad_year, "");
+  assert.equal(normalizeExtra({ grad_year: "1999" }).grad_year, "");
+  assert.equal(normalizeExtra({}).grad_year, "");
+});

@@ -15,6 +15,8 @@ export interface ProfileExtra {
   school: string;
   level: string; // "1re année ingénieur"
   specialty: string; // "Génie informatique"
+  /** Expected graduation year ("2027"); with the level it tells PFE season from first job. */
+  grad_year: string;
   phone: string;
   city: string;
   skill_levels: Record<string, SkillLevel>;
@@ -36,6 +38,7 @@ export const EMPTY_EXTRA: ProfileExtra = {
   school: "ENIT",
   level: "",
   specialty: "",
+  grad_year: "",
   phone: "",
   city: "",
   skill_levels: {},
@@ -87,6 +90,7 @@ export function normalizeExtra(raw: unknown): ProfileExtra {
     school: r.school === undefined ? EMPTY_EXTRA.school : s(r.school, 120),
     level: s(r.level, 80),
     specialty: s(r.specialty, 120),
+    grad_year: /^20\d\d$/.test(s(r.grad_year, 4)) ? s(r.grad_year, 4) : "",
     phone: tnPhone(s(r.phone, 40)),
     city: s(r.city, 80),
     skill_levels: levels,
