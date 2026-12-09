@@ -276,12 +276,6 @@ export function updateCompany(slug: string, patch: CompanyPatch): void {
     );
 }
 
-// ---------- blacklist (for the offers / sources areas) ----------
-export function blacklistedSlugs(): string[] {
-  ensureSchema();
-  return (db().prepare("SELECT slug FROM companies WHERE blacklisted = 1").all() as Row[]).map((r) => r.slug as string);
-}
-
 /** True when the employer (raw name as written on an offer) is blacklisted. */
 export function isBlacklisted(company: string): boolean {
   const slug = companySlug(company);

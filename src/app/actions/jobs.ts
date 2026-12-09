@@ -149,12 +149,6 @@ export async function evaluateOffer(jobId: number): Promise<BulkEvalResult> {
   }
 }
 
-export async function trackJob(jobId: number) {
-  const app = ensureApplication(Number(jobId));
-  refresh();
-  redirect(`/app/pipeline/${app.id}`);
-}
-
 /** "Apply": track if needed, then open the workspace on its review & apply step. */
 export async function applyTo(jobId: number) {
   if (!getJob(Number(jobId))) return;

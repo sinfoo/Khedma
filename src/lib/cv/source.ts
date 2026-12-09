@@ -27,7 +27,6 @@ export interface CvUpload {
 }
 
 export const MAX_CV_BYTES = 8 * 1024 * 1024;
-export const CV_EXTENSIONS = ["pdf", "docx", "txt", "md"] as const;
 
 export type CvImportErrorCode = "tooLarge" | "unsupported" | "empty" | "corrupt";
 export class CvImportError extends Error {

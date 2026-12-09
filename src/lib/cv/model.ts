@@ -126,24 +126,6 @@ export const ROLE_SUGGESTIONS = [
   "Business Intelligence",
 ];
 
-export const CITY_SUGGESTIONS = [
-  "Tunis",
-  "Ariana",
-  "Ben Arous",
-  "La Marsa",
-  "Les Berges du Lac",
-  "Sousse",
-  "Sfax",
-  "Monastir",
-  "Nabeul",
-  "Bizerte",
-  "Remote",
-  "France",
-  "Allemagne",
-  "Canada",
-  "Europe",
-];
-
 export const LANGUAGE_SUGGESTIONS = ["Arabe", "Français", "Anglais", "Allemand", "Italien", "Espagnol"];
 
 /** Autocomplete list for the skill input (canonical names used by extractSkills). */

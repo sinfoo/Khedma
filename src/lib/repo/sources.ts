@@ -384,17 +384,6 @@ export interface Discovered {
   created_at: string;
 }
 
-/** Latest offers added by scans (still present and not archived), newest first. */
-export function listDiscovered(limit = 8): Discovered[] {
-  const ids = listRuns(20).flatMap((r) => [...r.new_job_ids].reverse()).slice(0, 200);
-  if (!ids.length) return [];
-  const rows = db()
-    .prepare(`SELECT id, title, company, location, type, source, created_at FROM jobs WHERE archived = 0 AND id IN (${ids.map(() => "?").join(",")}) ORDER BY id DESC LIMIT ?`)
-    .all(...ids, limit) as Row[];
-  // node:sqlite rows have a null prototype; React only serializes plain objects.
-  return rows.map((r) => ({ ...r }) as unknown as Discovered);
-}
-
 // ---------- scan orchestrator ----------
 export interface FoundJob {
   id: number;

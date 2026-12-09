@@ -66,19 +66,6 @@ export function Section({
   );
 }
 
-export function Stat({ label, value, hint, trend, i = 0 }: { label: string; value: React.ReactNode; hint?: React.ReactNode; trend?: number[]; i?: number }) {
-  return (
-    <div className="card p-4 rise" style={{ ["--i" as string]: i }}>
-      <dt className="text-xs font-medium text-muted">{label}</dt>
-      <dd className="mt-1 flex items-end justify-between gap-2">
-        <span className="display text-3xl tabular leading-none">{value}</span>
-        {trend && trend.length > 1 && <Sparkline values={trend} />}
-      </dd>
-      {hint && <p className="mt-1.5 text-xs text-muted">{hint}</p>}
-    </div>
-  );
-}
-
 /** Tiny inline trend line. Decorative: the number next to it carries the meaning. */
 export function Sparkline({ values, width = 72, height = 24 }: { values: number[]; width?: number; height?: number }) {
   const max = Math.max(1, ...values);
@@ -152,14 +139,6 @@ export function EmptyState({ icon, title, hint, children }: { icon?: React.React
       </div>
     </div>
   );
-}
-
-export function Kbd({ children }: { children: React.ReactNode }) {
-  return <kbd className="kbd">{children}</kbd>;
-}
-
-export function Skeleton({ className = "" }: { className?: string }) {
-  return <div className={`skeleton ${className}`} aria-hidden="true" />;
 }
 
 /** Link-based tabs (server-friendly, deep-linkable). */

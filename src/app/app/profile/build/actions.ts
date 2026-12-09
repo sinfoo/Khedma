@@ -1,6 +1,6 @@
 "use server";
 
-import { getProfile, kvGet, kvSet } from "@/lib/db";
+import { getProfile, kvSet } from "@/lib/db";
 import { aiText } from "@/lib/ai";
 import { checkFacts } from "@/lib/cv/facts";
 import { buildCvMarkdown, normalizeBuilder, writeBullets, type BuilderState } from "@/lib/cv/builder";
@@ -11,10 +11,6 @@ import type { Locale } from "@/lib/types";
 
 // Its own key, not the profile: a stale profile tab saving over it would lose the builder's answers.
 const KEY = "cv:builder";
-
-export async function loadBuilder(): Promise<BuilderState> {
-  return normalizeBuilder(kvGet<unknown>(KEY, null));
-}
 
 /** Autosave after every answer. */
 export async function saveBuilder(raw: unknown): Promise<{ ok: boolean }> {

@@ -93,16 +93,11 @@ export interface SearchSettings {
   dedup_include_location: boolean;
 }
 const KEY = "settings:search";
-export const DEFAULT_SEARCH_SETTINGS: SearchSettings = { recheck_after_days: 30, dedup_include_location: false };
 
 export function getSearchSettings(): SearchSettings {
   const v = kvGet<Partial<SearchSettings>>(KEY, {});
   const days = Number(v.recheck_after_days);
   return { recheck_after_days: Number.isFinite(days) && days >= 0 ? Math.min(365, Math.round(days)) : 30, dedup_include_location: v.dedup_include_location === true };
-}
-
-export function setSearchSettings(s: Partial<SearchSettings>): void {
-  kvSet(KEY, { ...getSearchSettings(), ...s });
 }
 
 /**

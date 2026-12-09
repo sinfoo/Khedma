@@ -16,7 +16,6 @@ export const APP_STATES = [
   "discarded",
 ] as const;
 export type AppState = (typeof APP_STATES)[number];
-export const TERMINAL_STATES: AppState[] = ["offer", "hired", "rejected", "discarded"];
 
 export type SourceKind =
   | "greenhouse" | "lever" | "ashby" | "workable" | "smartrecruiters" | "recruitee" | "personio" | "pinpoint" | "workday" | "teamtailor" | "bamboohr" | "breezy" | "gem" | "rippling" | "flatchr" | "jobscore" | "join" | "softgarden" | "successfactors" | "icims" | "thehub" | "hackernews" | "rss" | "keejob" | "tanitjobs" | "emploitunisie" | "farojob" | "linkedin"

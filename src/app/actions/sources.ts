@@ -12,9 +12,7 @@ import {
   type SavedSearch,
   feedState,
   getAutoScan,
-  getSearchPrefs,
   lastRunAt,
-  listSourceRows,
   runScan,
   setAutoScan as saveAutoScan,
   setScanOptions,
@@ -77,11 +75,6 @@ export async function updateSourceSettings(sourceId: number, input: { label?: st
   revalidatePath("/app/sources", "layout");
 }
 
-/** Kept for older callers: FormData-based add of an API/RSS source. */
-export async function createSource(fd: FormData) {
-  await addProviderSource({ kind: String(fd.get("kind") ?? ""), label: String(fd.get("label") ?? ""), handle: String(fd.get("handle") ?? "") });
-}
-
 export async function toggleSource(sourceId: number, enabled: boolean) {
   const n = id(sourceId);
   if (!n) return;
@@ -100,14 +93,6 @@ export async function loadSuggestedSources(set: "tn" | "intl" | "all" = "all") {
   if (set !== "intl") for (const s of SUGGESTED_TN_SOURCES) createSourceRow({ ...s, keywords: [], keep_all: false });
   if (set !== "tn") for (const s of SUGGESTED_SOURCES) addSource(s as Pick<Source, "kind" | "label" | "handle">);
   revalidatePath("/app/sources", "layout");
-}
-
-/** Non-streaming scan of one source (the page uses the streaming route; this stays for other callers). */
-export async function scanOne(sourceId: number): Promise<{ added: number; total: number; error?: string }> {
-  const run = await runScan({ ids: [id(sourceId)] });
-  revalidatePath("/app", "layout");
-  const d = run?.detail[0];
-  return { added: d?.added ?? 0, total: d?.listed ?? 0, error: run ? d?.error : "busy" };
 }
 
 export async function scanAll(): Promise<{ added: number }> {
@@ -133,10 +118,6 @@ export async function addTrackedCompany(url: string, name?: string) {
   const r = await trackCompany(u, name ? String(name).slice(0, 80) : undefined);
   if (r.ok) revalidatePath("/app/sources", "layout");
   return r;
-}
-
-export async function loadSearchPrefs(): Promise<SearchPrefs> {
-  return getSearchPrefs();
 }
 
 /** Work preferences for the search (validated server-side). */
@@ -179,17 +160,4 @@ export async function runSweep(): Promise<{ urgent: number; merged: number; expi
   const r = sweep();
   revalidatePath("/app", "layout");
   return { urgent: r.urgent.length, merged: r.merged.length, expired: r.expired.length };
-}
-
-/** First search with no sources: add the Tunisian boards and LinkedIn's public search, return the enabled list. */
-export async function prepareSearchSources(): Promise<{ id: number; label: string; kind: string }[]> {
-  const before = listSourceRows().filter((s) => s.enabled);
-  if (before.length === 0) {
-    for (const s of SUGGESTED_TN_SOURCES) createSourceRow({ ...s, keywords: [], keep_all: false });
-    createSourceRow({ kind: "linkedin", label: "LinkedIn (recherche publique)", handle: "", keywords: [], keep_all: false });
-    revalidatePath("/app", "layout");
-  }
-  return listSourceRows()
-    .filter((s) => s.enabled)
-    .map((s) => ({ id: s.id, label: s.label, kind: s.kind }));
 }

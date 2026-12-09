@@ -440,10 +440,6 @@ export function updateJob(id: number, patch: Partial<NewJob>): void {
     );
 }
 
-export function deleteJob(id: number): void {
-  db().prepare("DELETE FROM jobs WHERE id = ?").run(id);
-}
-
 export function getJob(id: number): Job | null {
   const r = db().prepare("SELECT * FROM jobs WHERE id = ?").get(id) as Row | undefined;
   return r ? rowToJob(r) : null;

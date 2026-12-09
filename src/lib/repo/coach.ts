@@ -332,8 +332,3 @@ export function listDebriefs(limit = 50): Debrief[] {
 export function deleteDebrief(id: number): void {
   ensureDebrief().prepare("DELETE FROM coach_debriefs WHERE id = ?").run(id);
 }
-
-/** Every claim the candidate retracted, across debriefs: a hard gate for suggested answers. */
-export function allRetracted(): string[] {
-  return [...new Set(listDebriefs(500).flatMap((d) => d.retracted))];
-}

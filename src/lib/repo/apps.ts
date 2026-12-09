@@ -37,7 +37,6 @@ function schema() {
 
 // ---------- pure helpers ----------
 export const ACTIVE_STATES: AppState[] = ["evaluated", "applied", "responded", "interview", "offer", "hired"];
-export const CLOSED_STATES: AppState[] = ["rejected", "discarded"];
 export const isState = (s: unknown): s is AppState => typeof s === "string" && (APP_STATES as readonly string[]).includes(s);
 export const isKind = (s: unknown): s is InterviewKind => typeof s === "string" && (INTERVIEW_KINDS as readonly string[]).includes(s);
 
@@ -248,10 +247,6 @@ export function logEvent(appId: number, kind: EventKind, payload: string): numbe
 export function stageEnteredAt(): Map<number, string> {
   const rows = db().prepare("SELECT application_id AS id, MAX(created_at) AS at FROM events WHERE kind = 'status' GROUP BY application_id").all() as Row[];
   return new Map(rows.map((r) => [r.id as number, r.at as string]));
-}
-
-export function hasFollowupSent(appId: number): boolean {
-  return !!db().prepare("SELECT 1 FROM events WHERE application_id = ? AND kind = 'followup' LIMIT 1").get(appId);
 }
 
 // ---------- follow-up cadence ----------

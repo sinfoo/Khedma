@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { addEvent, ensureApplication, getApplication, getJob } from "@/lib/db";
+import { addEvent, getApplication, getJob } from "@/lib/db";
 import { addReminder, setReminderDone, setWeeklyGoal } from "@/lib/repo/insights";
 import { completeFollowups } from "@/lib/repo/apps";
 
@@ -39,15 +39,6 @@ export async function saveWeeklyGoal(n: number) {
   if (!Number.isFinite(v)) return;
   setWeeklyGoal(Math.min(30, Math.max(1, v)));
   revalidatePath("/app");
-}
-
-/** Track an offer without leaving the page (the offers page has its own redirecting variant). */
-export async function trackOffer(jobId: number): Promise<number | null> {
-  const jid = id(jobId);
-  if (!jid || !getJob(jid)) return null;
-  const app = ensureApplication(jid);
-  revalidatePath("/app", "layout");
-  return app.id;
 }
 
 export async function logFollowup(appId: number) {

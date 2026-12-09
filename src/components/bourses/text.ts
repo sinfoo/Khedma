@@ -25,7 +25,6 @@ const intlName = (type: "region" | "language", code: string, locale: Locale): st
 export const countryLabel = (code: string, locale: Locale) => countryByCode(code)?.[locale] ?? intlName("region", code, locale) ?? code;
 export const languageLabel = (code: string, locale: Locale) => cap(intlName("language", code, locale) ?? code);
 export const regionLabel = (t: Dict, key: string) => (t.sources2.scan2.regions as Record<string, string>)[key] ?? key;
-export const destinationLabel = (t: Dict, d: string, locale: Locale) => (/^[A-Z]{2}$/.test(d) ? countryLabel(d, locale) : regionLabel(t, d));
 
 /** "2026-12-15" -> "15 Dec 2026". Noon keeps the calendar day in every time zone. */
 export const dateLabel = (ymd: string, locale: Locale, opts: Intl.DateTimeFormatOptions = { day: "numeric", month: "short", year: "numeric" }) =>
