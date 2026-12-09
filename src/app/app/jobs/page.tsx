@@ -10,11 +10,57 @@ import { defaultKeywords, listSourceRows } from "@/lib/repo/sources";
 import { cvForMatching } from "@/lib/repo/offers";
 import { loadDemoJobs } from "@/app/actions/jobs";
 import { listOfferRows, listSources, listViews, parseFilters, unevaluated } from "@/lib/repo/offers";
-import { db, getProfile, stats } from "@/lib/db";
+import { db, getProfile, kvGet, listOfferFeedback, offerExtras, stats } from "@/lib/db";
 import { getEngine } from "@/lib/ai";
 import { getProfileExtra } from "@/lib/cv/profile-extra";
+import { placeOf, type OfferRow } from "@/lib/offers-filter";
+import { dedupeKey, offerTraits } from "@/lib/sources/classify";
+import { getSearchPrefs, postingSites } from "@/lib/search/store";
+import { sponsorKey } from "@/lib/sponsors";
+import { leanScorer, suggestNegatives } from "@/lib/recommend/feedback";
+import { ExcludeSuggestion, PfeSeason } from "@/components/offers/list-hints";
 
 export const generateMetadata = pageTitle("offers");
+
+/**
+ * Read-time extras for the list: contract chips, language, work mode, visa sponsor, sites, score dimensions and the
+ * "more / less like this" lean. Only these small fields go to the browser, never the descriptions.
+ */
+// ponytail: traits are re-read from 4,000 characters of text on every render (a few ms per hundred offers); store them
+// on the row at insert time if the list grows to many thousands.
+function enrich(rows: OfferRow[], archived: boolean): OfferRow[] {
+  const extras = new Map(offerExtras(archived).map((x) => [x.id, x]));
+  const marks = listOfferFeedback();
+  const votes = new Map(marks.filter((m) => m.reason === "more" || m.reason === "less").map((m) => [m.job_id, m.vote > 0 ? (1 as const) : (-1 as const)]));
+  // Starred and tracked offers are quiet "more like this" signals.
+  const kept = rows.filter((r) => r.starred || r.appId).map((r) => ({ title: r.title, company: r.company, vote: 0.5 }));
+  const lean = leanScorer([...marks.map((m) => ({ title: m.title, company: m.company, vote: m.vote })), ...kept]);
+  const sites = postingSites();
+  // Only registers already downloaded (an offer page abroad fetches them): the list never waits on a download.
+  const register = (c: "GB" | "NL") => new Set(kvGet<{ keys: string[] } | null>(`sponsors:${c}`, null)?.keys ?? []);
+  const sponsors = { GB: register("GB"), NL: register("NL") };
+  return rows.map((r) => {
+    const x = extras.get(r.id);
+    const tr = offerTraits(r.title, x?.text ?? "", r.remote);
+    const code = placeOf(r);
+    return {
+      ...r,
+      ...tr,
+      sponsor: code === "GB" || code === "NL" ? sponsors[code].has(sponsorKey(r.company)) : false,
+      sites: sites.get(dedupeKey(r.company, r.title)) ?? 1,
+      dims: x?.dims ?? null,
+      lean: Math.round(lean(r) * 100) / 100,
+      vote: votes.get(r.id) ?? null,
+    };
+  });
+}
+
+/** One word worth leaving out of scans, read from the offers set aside by hand. */
+function exclusionHint(rows: OfferRow[]) {
+  const marks = listOfferFeedback();
+  const kept = [...rows.filter((r) => r.starred || r.appId).map((r) => r.title), ...marks.filter((m) => m.vote > 0).map((m) => m.title)];
+  return suggestNegatives(marks.filter((m) => m.vote < 0).map((m) => m.title), kept, getSearchPrefs().titleBlacklist)[0] ?? null;
+}
 
 export default async function JobsPage({ searchParams }: PageProps<"/app/jobs">) {
   const { t } = await getDict();
@@ -71,6 +117,11 @@ export default async function JobsPage({ searchParams }: PageProps<"/app/jobs">)
   }
 
   const engine = await getEngine(getProfile().settings);
+  const profile = getProfile();
+  const month = new Date().getMonth() + 1;
+  // October to February, for students who look for a PFE (or have not said).
+  const pfeSeason = (month >= 10 || month <= 2) && (!profile.target_types.length || profile.target_types.includes("pfe"));
+  const hint = f.archived ? null : exclusionHint(all);
   return (
     <>
       <PageHeader
@@ -85,9 +136,11 @@ export default async function JobsPage({ searchParams }: PageProps<"/app/jobs">)
           </>
         }
       />
+      {pfeSeason && <PfeSeason year={new Date().getFullYear() - (month <= 2 ? 1 : 0)} />}
+      {hint && <ExcludeSuggestion word={hint.word} n={hint.n} />}
       {/* No key on the filters: the browser follows the URL itself, and a remount would drop the selection and a running evaluation. */}
       <OffersBrowser
-        all={all}
+        all={enrich(all, f.archived)}
         filters={f}
         views={listViews()}
         sources={listSources()}
