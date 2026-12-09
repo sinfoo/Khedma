@@ -902,6 +902,8 @@ function OfferCard(p: RowProps & { i: number }) {
       </div>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-muted">
         {p.isNew && <NewChip />}
+        {/* Freshness: the posting date when the board gives one, else the day it was added. */}
+        <span className="tabular">{fmtDate(postedDay(r), p.locale)}</span>
         {r.location && <span className="inline-flex items-center gap-1"><MapPin size={13} aria-hidden="true" />{r.location}</span>}
         {r.remote && <span className="inline-flex items-center gap-1 text-accent-text"><Wifi size={13} aria-hidden="true" />{t.offers2.remote}</span>}
         <Traits r={r} />

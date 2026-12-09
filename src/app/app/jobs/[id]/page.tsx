@@ -4,10 +4,14 @@ import Link from "next/link";
 import { AbroadCard } from "@/components/offers/abroad-card";
 import { PostingLink } from "@/components/posting-link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Bookmark, Copy, FileText, Pencil, Send, Sparkles } from "lucide-react";
+import { ArrowLeft, Bookmark, CalendarPlus, Copy, FileText, GraduationCap, Pencil, Send, Sparkles } from "lucide-react";
 import { getDict } from "@/lib/i18n/server";
 import { fmt, sourceName, type Dict } from "@/lib/i18n/dict";
-import { getJob, getProfile, listJobs, withMeta } from "@/lib/db";
+import { getJob, getOfferNote, getProfile, listJobs, withMeta } from "@/lib/db";
+import { buildIcs } from "@/lib/repo/apps";
+import { extractSalaryMentions } from "@/lib/salaries";
+import { offerTraits } from "@/lib/sources/classify";
+import { NoteCard, ReportOffer, ShareOffer } from "@/components/offers/offer-extras";
 import { getProfileExtra } from "@/lib/cv/profile-extra";
 import { eligibilityGates, type Gate } from "@/lib/ai/gates";
 import { getTriageMarginals, latestEvaluationV2 } from "@/lib/repo/evaluations";
@@ -58,6 +62,16 @@ export default async function JobPage({ params, searchParams }: PageProps<"/app/
   const sent = !!app && (!!app.applied_at || ["applied", "responded", "interview", "offer", "hired"].includes(app.status));
   const gates = eligibilityGates(job, getProfile(), getProfileExtra().langs);
   const blockers = sent ? [] : gates.filter((g) => g.level === "fail");
+  const traits = offerTraits(job.title, job.description, job.remote);
+  const pay = extractSalaryMentions(job.description)[0];
+  const url = /^https?:\/\//i.test(job.url) ? job.url : "";
+  // One all-day event on the deadline, with a reminder two days before.
+  const ics =
+    job.deadline && d !== null && d >= 0
+      ? `data:text/calendar;charset=utf-8,${encodeURIComponent(buildIcs([{ uid: `khedma-deadline-${job.id}`, summary: `${o.x.sDeadline}: ${job.title} (${job.company})`, start: job.deadline, url: url || undefined, alarmMin: 2 * 24 * 60 }], job.title))}`
+      : null;
+  const shareText = [`${job.title} · ${job.company}`, job.location, job.deadline ? `${o.x.sDeadline}: ${fmtDate(job.deadline, locale)}` : "", url].filter(Boolean).join("\n");
+  const cvSkills = ats.keywords.filter((k) => k.inCv).map((k) => k.term);
 
   const tabBtn = (k: Tab, label: string) => (
     <Link
@@ -132,7 +146,13 @@ export default async function JobPage({ params, searchParams }: PageProps<"/app/
             </ActionButton>
           )}
           <PostingLink job={job} size="md" variant="secondary" />
+          {ics && !sent && (
+            <a href={ics} download={`deadline-${job.id}.ics`} className="btn btn-outline !h-9">
+              <CalendarPlus size={14} aria-hidden="true" /> {o.x.calendar}
+            </a>
+          )}
           <span className="ml-auto flex items-center gap-1.5">
+            <ReportOffer id={job.id} type={job.type} />
             <Link href={`/app/jobs/${job.id}/edit`} className="btn btn-outline btn-icon !h-9 !w-9" aria-label={o.edit} title={o.edit}>
               <Pencil size={15} aria-hidden="true" />
             </Link>
@@ -158,10 +178,35 @@ export default async function JobPage({ params, searchParams }: PageProps<"/app/
 
       {tab === "overview" && (
         <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
-          <article className="card p-6 rise" aria-labelledby="desc-h" style={{ ["--i" as string]: 1 }}>
-            <h2 id="desc-h" className="sr-only">{o.description}</h2>
-            {job.description.trim() ? <FormattedDescription text={job.description} /> : <p className="text-muted">{o.noDescription}</p>}
-          </article>
+          <div className="space-y-3.5">
+            {/* The facts a student checks first, before reading the whole posting. */}
+            <section className="card p-4 rise" aria-labelledby="sum-h">
+              <h2 id="sum-h" className="card-title text-[0.9rem]">{o.x.summary}</h2>
+              <dl className="mt-2.5 grid gap-x-5 gap-y-2 text-sm sm:grid-cols-2">
+                {(
+                  [
+                    [o.x.sRole, job.title],
+                    [o.x.sType, t.jobTypes[job.type]],
+                    [o.x.sPlace, [job.location, traits.mode ? o.x.modes[traits.mode] : ""].filter(Boolean).join(" · ")],
+                    [o.x.sDeadline, job.deadline ? `${fmtDate(job.deadline, locale)}${d !== null && d >= 0 ? ` · ${d === 0 ? o.dToday : fmt(o.dMinus, { n: d })}` : ""}` : ""],
+                    [o.x.sSalary, pay?.raw ?? ""],
+                    [o.x.sContract, traits.contracts.join(", ")],
+                    [o.x.sLang, traits.lang ? o.x.langs[traits.lang] : ""],
+                  ] as const
+                ).map(([k, v]) => (
+                  <div key={k} className="min-w-0">
+                    <dt className="text-[0.72rem] font-semibold uppercase tracking-[0.05em] text-muted">{k}</dt>
+                    <dd className={`truncate ${v ? "text-ink" : "text-muted"}`}>{v || o.x.sNone}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+            <article className="card p-6 rise" aria-labelledby="desc-h" style={{ ["--i" as string]: 1 }}>
+              <h2 id="desc-h" className="sr-only">{o.description}</h2>
+              {cvSkills.length > 0 && <p className="mb-3 text-[0.75rem] text-muted no-print">{o.x.highlight}</p>}
+              {job.description.trim() ? <FormattedDescription text={job.description} highlight={cvSkills} /> : <p className="text-muted">{o.noDescription}</p>}
+            </article>
+          </div>
           <aside className="space-y-3.5">
             <section className="card p-4 rise" style={{ ["--i" as string]: 2 }} aria-labelledby="fit-mini-h">
               <h2 id="fit-mini-h" className="card-title text-[0.9rem]">{o.fitScore}</h2>
@@ -198,6 +243,11 @@ export default async function JobPage({ params, searchParams }: PageProps<"/app/
                 </ul>
               </section>
             )}
+            <NoteCard id={job.id} note={getOfferNote(job.id)} />
+            <section className="card p-4 rise no-print" aria-labelledby="share-h">
+              <h2 id="share-h" className="card-title mb-2.5 text-[0.9rem]">{o.x.share}</h2>
+              <ShareOffer text={shareText} />
+            </section>
             <Suspense fallback={null}>
               <AbroadCard job={job} cvText={cv.text} t={t} locale={locale} />
             </Suspense>
@@ -278,7 +328,16 @@ function KeywordReport({ ats, t, fileName, appId, jobId }: { ats: ReturnType<typ
             {missing.length > 0 && <CopyButton text={missing.map((k) => k.term).join(", ")} label={o.kw.copy} done={o.kw.copied} />}
           </div>
           <div className="flex flex-wrap gap-1.5">
-            {missing.length ? missing.map((k) => <span key={k.term} className="chip">{k.term}</span>) : <p className="text-sm text-success">{o.kw.allFound}</p>}
+            {missing.length ? (
+              // Each gap links to courses for it.
+              missing.map((k) => (
+                <Link key={k.term} href={`/app/learn?q=${encodeURIComponent(k.term)}`} className="chip hover:border-line-strong" title={fmt(o.x.learnHint, { skill: k.term })}>
+                  <GraduationCap size={11} aria-hidden="true" /> {k.term}
+                </Link>
+              ))
+            ) : (
+              <p className="text-sm text-success">{o.kw.allFound}</p>
+            )}
           </div>
           {missing.length > 0 && <p className="mt-2.5 text-[0.75rem] text-muted">{o.kw.honest}</p>}
         </section>
