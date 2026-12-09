@@ -11,6 +11,7 @@ import { PipelineBoard, type BoardItem } from "@/components/pipeline-board";
 import { daysSince } from "@/components/pipeline/format";
 import { toView } from "@/components/pipeline/cadence";
 import { AutoArchive } from "@/components/pipeline/auto-archive";
+import { MboxImport } from "@/components/pipeline/mbox-import";
 import { staleApplications } from "@/lib/apps/stale";
 
 export const generateMetadata = pageTitle("pipeline");
@@ -71,6 +72,7 @@ export default async function PipelinePage({ searchParams }: PageProps<"/app/pip
           </a>
         }
       />
+      <MboxImport tracked={apps.map((x) => `${x.job.company}|${x.job.title}`)} />
       {items.length === 0 ? (
         <EmptyState icon={<KanbanSquare aria-hidden="true" />} title={a.board.emptyTitle} hint={a.board.emptyHint}>
           <Link href="/app/jobs" className="btn btn-primary btn-lg">{a.board.emptyCta}</Link>

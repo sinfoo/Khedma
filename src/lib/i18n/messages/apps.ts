@@ -617,6 +617,20 @@ export default defineMessages({
     },
     more: {
       byType: "Outcomes by offer type",
+      mbox: {
+        title: "Import past applications from your mailbox",
+        lead: "Export a mailbox folder as .mbox (Thunderbird, or a Gmail label from Google Takeout). The file is read in your browser; only the applications you tick are saved.",
+        pick: "Choose an .mbox file",
+        reading: "Reading the file…",
+        none: "No application confirmation found in the newest 500 messages.",
+        found: "{n} {n:confirmation|confirmations} found: tick the ones to add as applied.",
+        tracked: "already tracked",
+        add: "Add {n} {n:application|applications}",
+        added: "{n} {n:application|applications} added as applied",
+        tooBig: "File too large (30 MB maximum): export a smaller folder.",
+        unreadable: "This file could not be read as a mailbox.",
+        untitled: "Application (role not stated)",
+      },
       archive: {
         note: "Archived automatically: no reply in 60 days.",
         done: "{n} silent applications archived",
@@ -1249,6 +1263,20 @@ export default defineMessages({
     },
     more: {
       byType: "Résultats par type d'offre",
+      mbox: {
+        title: "Importer vos candidatures passées depuis votre messagerie",
+        lead: "Exportez un dossier de messagerie en .mbox (Thunderbird, ou un libellé Gmail via Google Takeout). Le fichier est lu dans votre navigateur ; seules les candidatures cochées sont enregistrées.",
+        pick: "Choisir un fichier .mbox",
+        reading: "Lecture du fichier…",
+        none: "Aucune confirmation de candidature dans les 500 messages les plus récents.",
+        found: "{n} {n:confirmation trouvée|confirmations trouvées} : cochez celles à ajouter comme envoyées.",
+        tracked: "déjà suivie",
+        add: "Ajouter {n} {n:candidature|candidatures}",
+        added: "{n} {n:candidature ajoutée|candidatures ajoutées} comme envoyées",
+        tooBig: "Fichier trop lourd (30 Mo maximum) : exportez un dossier plus petit.",
+        unreadable: "Ce fichier n'a pas pu être lu comme une boîte mail.",
+        untitled: "Candidature (poste non précisé)",
+      },
       archive: {
         note: "Archivée automatiquement : pas de réponse en 60 jours.",
         done: "{n} candidatures sans réponse archivées",

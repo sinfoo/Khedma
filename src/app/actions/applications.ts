@@ -3,7 +3,8 @@
 import { HOSTED } from "@/lib/hosted";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { getApplication, getJob, getProfile, updateApplication } from "@/lib/db";
+import { ensureApplication, getApplication, getJob, getProfile, listApplications, updateApplication, upsertJob } from "@/lib/db";
+import { extractTags, guessType } from "@/lib/sources";
 import { prepareInterview } from "@/lib/ai";
 import { postingLocale } from "@/lib/ai/heuristic";
 import { docFacts } from "@/lib/apply/doc-facts";
@@ -154,6 +155,44 @@ export async function restoreArchived(items: Archived[]): Promise<Result> {
   }
   markKept(items.map((x) => x.id));
   return { ok: true };
+}
+
+/**
+ * Applications found as confirmations in a mailbox export: each becomes an offer plus an application marked
+ * applied on the e-mail's date. A company and role already tracked is skipped.
+ */
+export async function importConfirmations(items: { company: string; title: string; date: string }[]): Promise<{ ok: boolean; added: number; skipped: number }> {
+  if (!Array.isArray(items) || items.length > 50) return { ok: false, added: 0, skipped: 0 };
+  const key = (company: string, title: string) => `${company}|${title}`.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ");
+  const tracked = new Set(listApplications().map((a) => key(a.job.company, a.job.title)));
+  const { t } = await getDict();
+  let added = 0;
+  for (const x of items) {
+    const company = clamp(String(x?.company ?? "").trim(), 120);
+    const title = clamp(String(x?.title ?? "").trim(), 160) || t.apps2.more.mbox.untitled;
+    const at = Date.parse(String(x?.date ?? ""));
+    if (!company || !Number.isFinite(at) || tracked.has(key(company, title))) continue;
+    tracked.add(key(company, title));
+    const { id: jobId } = upsertJob({
+      title,
+      company,
+      location: "",
+      remote: false,
+      url: `manual://${encodeURIComponent(company)}/${encodeURIComponent(title)}/${at}`,
+      source: "manual",
+      type: guessType(title, ""),
+      description: "",
+      tags: extractTags(title, ""),
+      posted_at: null,
+      deadline: null,
+    });
+    const app = ensureApplication(jobId);
+    updateApplication(app.id, { status: "applied", applied_at: new Date(at).toISOString() });
+    logEvent(app.id, "status", "applied");
+    added++;
+  }
+  revalidatePath("/app", "layout");
+  return { ok: true, added, skipped: items.length - added };
 }
 
 // ---------- overview ----------
