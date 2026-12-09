@@ -57,6 +57,10 @@ export async function excludeTitleWord(word: string): Promise<void> {
   refresh();
 }
 
+export async function loadSynonyms(): Promise<string[]> {
+  return getSearchPrefs().synonyms;
+}
+
 /** The user's synonym lines ("data analyst = analyste de données"), used to widen every scan's keywords. */
 export async function saveSynonyms(text: string): Promise<string[]> {
   const lines = String(text ?? "").split(/\n+/);

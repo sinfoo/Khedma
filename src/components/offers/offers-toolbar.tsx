@@ -30,7 +30,7 @@ const pill = (on: boolean) =>
   }`;
 
 /** Saved views as a segmented control. "All offers" is the empty query. */
-export function SavedViews({ views, query }: { views: SavedView[]; query: string }) {
+export function SavedViews({ views, query, fresh = {} }: { views: SavedView[]; query: string; fresh?: Record<string, number> }) {
   const { t } = useT();
   const toast = useToast();
   const [pending, start] = useTransition();
@@ -44,6 +44,7 @@ export function SavedViews({ views, query }: { views: SavedView[]; query: string
           <span key={v.id || "all"} className="group relative inline-flex items-center">
             <Link href={v.query ? `/app/jobs?${v.query}` : "/app/jobs"} aria-current={current ? "page" : undefined} className={`seg-btn ${v.id ? "!pr-7" : ""}`}>
               {v.name}
+              {v.id && fresh[v.id] ? <span className="chip chip-accent ml-1 !h-4 !px-1 !py-0 text-[0.62rem] tabular">{fmt(t.offers2.x.viewNew, { n: fresh[v.id] })}</span> : null}
             </Link>
             {v.id && (
               <button
@@ -129,6 +130,7 @@ export function OffersToolbar({
   view,
   setView,
   views,
+  viewNew = {},
   query,
 }: {
   filters: OfferFilters;
@@ -141,6 +143,8 @@ export function OffersToolbar({
   view: "table" | "cards";
   setView: (v: "table" | "cards") => void;
   views: SavedView[];
+  /** Offers each saved view gained since it was last opened. */
+  viewNew?: Record<string, number>;
   query: string;
 }) {
   const { t, locale } = useT();
@@ -221,7 +225,7 @@ export function OffersToolbar({
           <label htmlFor="offers-q" className="sr-only">{o.search}</label>
           <input id="offers-q" type="search" className="input !h-[38px] !border-line !py-0 !pl-9 text-sm" placeholder={o.searchPh} value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
-        <SavedViews views={views} query={query} />
+        <SavedViews views={views} query={query} fresh={viewNew} />
         {/* The order is always visible: "best score" by default, so the list reads best-first. */}
         <label className="flex items-center gap-1.5 text-[0.8rem] text-muted">
           <span>{L.sort}</span>
