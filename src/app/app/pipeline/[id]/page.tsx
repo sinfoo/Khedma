@@ -40,7 +40,7 @@ import { PackButton } from "@/components/pipeline/pack-button";
 import { ContactSuggestions, ContactsPanel, InterviewsPanel, NoteForm, RemindersPanel } from "@/components/pipeline/panels";
 import { daysAgo, daysSince, relTime, shortDate } from "@/components/pipeline/format";
 import { generateDoc, generatePrep, saveDoc, skipLetter } from "@/app/actions/applications";
-import { listStories } from "@/lib/repo/coach";
+import { listDebriefs, listStories } from "@/lib/repo/coach";
 import { mapStories } from "@/lib/coach/logic";
 import { likelyConcerns } from "@/lib/coach/concerns";
 import { ConcernsCard, StoryMapCard } from "@/components/coach/readiness";
@@ -153,6 +153,8 @@ export default async function ApplicationPage({ params, searchParams }: PageProp
   const suggested: MessageType =
     app.status === "evaluated" ? "recruiter" : app.status === "interview" ? "thanks" : app.status === "offer" ? "negotiate" : app.status === "hired" ? "accept" : "followup";
   const stories = tab === "interviews" ? listStories() : [];
+  // ponytail: last 200 debriefs filtered here; a WHERE application_id query if anyone keeps more.
+  const debriefs = tab === "interviews" ? listDebriefs(200).filter((d) => d.application_id === app.id) : [];
   const storyMap = stories.length && app.interview_prep ? mapStories(stories, app.interview_prep.likely_questions.map((q) => q.question)) : null;
   const concerns = tab === "interviews" ? likelyConcerns(job, getProfile(), ev, locale) : [];
   const cadence = toView(cadenceFor([{ id: app.id, status: app.status, applied_at: app.applied_at, company: job.company }], now).get(app.id));
@@ -459,6 +461,28 @@ export default async function ApplicationPage({ params, searchParams }: PageProp
       {tab === "interviews" && (
         <div className="space-y-8 rise" style={{ ["--i" as string]: 1 }}>
           <InterviewsPanel appId={app.id} interviews={interviews} today={today} />
+          <section aria-labelledby="debriefs-h" className="space-y-3">
+            <div className="flex flex-wrap items-center gap-3">
+              <h2 id="debriefs-h" className="text-lg">{t.coach2.more.debriefs.title}</h2>
+              <Link href={`/app/coach/debrief/new?application=${app.id}`} className="btn btn-secondary btn-sm ml-auto">
+                <NotebookPen size={14} aria-hidden="true" /> {t.coach2.more.debriefs.write}
+              </Link>
+            </div>
+            {debriefs.length ? (
+              <ul className="card divide-y divide-line">
+                {debriefs.map((d) => (
+                  <li key={d.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-sm">
+                    <span className="font-semibold">{t.coach2.debrief.rounds[d.round]}</span>
+                    <span className="text-muted">{d.created_at.slice(0, 10)}</span>
+                    <span className="chip !py-0">{t.coach2.debrief.outcomes[d.outcome]}</span>
+                    <Link href={`/app/coach/debrief/${d.id}`} className="ml-auto font-semibold text-accent-text">{t.coach2.more.debriefs.open}</Link>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm text-muted">{t.coach2.more.debriefs.none}</p>
+            )}
+          </section>
           <section aria-labelledby="prep-h" className="space-y-4">
             <div className="flex flex-wrap items-center gap-3">
               <h2 id="prep-h" className="text-lg">{a.interviews.prepTitle}</h2>

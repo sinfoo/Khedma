@@ -495,6 +495,8 @@ export function SessionRunner({
           <p className={`mt-1.5 text-xs ${overtime ? "font-medium text-danger" : "text-muted"}`}>{overtime ? s.overtime : fmt(s.target, { t: mmss(target) })}</p>
         </div>
 
+        {composing && (q.type === "behavioral" || q.type === "situational") && <StarChecklist key={idx} overtime={overtime} target={mmss(target)} />}
+
         {stories[idx] && (
           <div className="card border-accent/40 bg-accent-soft p-4">
             <p className="flex items-center gap-1.5 text-xs font-semibold text-accent-text">
@@ -513,5 +515,32 @@ export function SessionRunner({
         </button>
       </aside>
     </div>
+  );
+}
+
+/** Timed STAR mode: the four parts to tick off while answering; resets with each question (keyed by index). */
+function StarChecklist({ overtime, target }: { overtime: boolean; target: string }) {
+  const { t } = useT();
+  const m = t.coach2.more.star;
+  const [ticked, setTicked] = useState<Record<string, boolean>>({});
+  const parts = Object.entries(m.parts);
+  const left = parts.filter(([k]) => !ticked[k]).length;
+  return (
+    <fieldset className="card p-4">
+      <legend className="sr-only">{m.title}</legend>
+      <p className="text-xs font-semibold text-muted" aria-hidden="true">{m.title}</p>
+      <p className="mt-0.5 text-xs text-muted">{m.hint}</p>
+      <ul className="mt-2 grid gap-1.5">
+        {parts.map(([k, label]) => (
+          <li key={k}>
+            <label className="flex items-start gap-2 text-sm">
+              <input type="checkbox" className="mt-0.5" checked={!!ticked[k]} onChange={(e) => setTicked((x) => ({ ...x, [k]: e.target.checked }))} />
+              <span className={ticked[k] ? "text-muted line-through" : ""}>{label}</span>
+            </label>
+          </li>
+        ))}
+      </ul>
+      {overtime && left > 0 && <p className="mt-2 text-xs font-medium text-danger">{fmt(m.over, { n: target })}</p>}
+    </fieldset>
   );
 }

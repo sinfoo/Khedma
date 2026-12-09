@@ -1,12 +1,14 @@
 import { pageTitle } from "@/lib/i18n/title";
 import Link from "next/link";
-import { ChevronRight, MessagesSquare } from "lucide-react";
+import { ChevronRight, HandCoins, MessagesSquare } from "lucide-react";
 import { getDict } from "@/lib/i18n/server";
-import { fmt } from "@/lib/i18n/dict";
+import { dicts, fmt } from "@/lib/i18n/dict";
 import { listApplications } from "@/lib/db";
 import { detectLanguage } from "@/lib/ai/heuristic";
 import { allInterviewStarts } from "@/lib/repo/apps";
 import { listSessions } from "@/lib/repo/coach";
+import { listReminders } from "@/lib/repo/insights";
+import { MockPlan } from "@/components/coach/mock-plan";
 import { PageHeader } from "@/components/kit";
 import { ScoreRing, fmtDate, scoreColor, scoreLabel } from "@/components/ui";
 import { CoachTabs } from "@/components/coach/parts";
@@ -29,6 +31,11 @@ export default async function CoachPage({ searchParams }: { searchParams: Promis
     .map((a) => ({ id: a.id, title: a.job.title, company: a.job.company, interviewAt: next.get(a.id) ?? null, lang: detectLanguage(`${a.job.title} ${a.job.description}`, locale === "fr" ? "fr" : "en") }))
     .sort((a, b) => (a.interviewAt ?? "9").localeCompare(b.interviewAt ?? "9"));
   const sessions = listSessions();
+  // Mock interviews are reminders whose title starts with the label in either language.
+  const mockLabels = Object.values(dicts).map((d) => d.coach2.more.mock.reminderGeneral);
+  const planned = listReminders()
+    .filter((r) => !r.done && r.due_at.slice(0, 10) >= today && mockLabels.some((l) => r.title.startsWith(l)))
+    .slice(0, 5);
   const done = sessions.filter((s) => s.status === "done" && s.score !== null);
   const last4 = done.slice(0, 4).reverse();
   const avg = done.length ? done.reduce((n, s) => n + s.score!, 0) / done.length : null;
@@ -97,6 +104,15 @@ export default async function CoachPage({ searchParams }: { searchParams: Promis
             </ul>
           )}
         </section>
+      </div>
+
+      <div className="mt-5 grid items-start gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+        <MockPlan apps={apps.map(({ id, title, company }) => ({ id, title, company }))} planned={planned} />
+        <Link href="/app/coach/negotiate" className="card group flex items-center gap-3 p-4 text-ink">
+          <span className="tile tone-accent !rounded-xl"><HandCoins size={18} aria-hidden="true" /></span>
+          <span className="min-w-0 flex-1 font-semibold">{c.more.negotiate.cta}</span>
+          <ChevronRight size={14} aria-hidden="true" className="text-muted transition-transform group-hover:translate-x-0.5" />
+        </Link>
       </div>
     </>
   );
