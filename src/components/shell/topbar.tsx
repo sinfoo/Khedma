@@ -56,7 +56,7 @@ export function Topbar({ theme, notices, data }: { theme: "light" | "dark" | "sy
         .then((r) => r.json() as Promise<{ running?: boolean }>)
         .then((j) => setScanning(!!j.running))
         .catch(() => {});
-    check();
+    void check();
     const id = setInterval(check, 20_000);
     return () => clearInterval(id);
   }, []);
