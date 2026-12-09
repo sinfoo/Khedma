@@ -98,6 +98,16 @@ test("links: Egypt and Malaysia get their own boards' searches and Indeed's loca
   assert.ok(!urls.some((u) => u.includes("rekrute")), "Moroccan boards stay out of an Egypt search");
 });
 
+test("rss: EU Careers traineeships become internships at each institution, closed programmes left out", () => {
+  const jobs = parseRss(fx("eu-traineeships.rss"), "https://eu-careers.europa.eu/node/66/rss_en");
+  assert.deepEqual(jobs.map((j) => [j.title, j.company, j.location, j.type]), [
+    ["Traineeship – European Union Agency for Law Enforcement Training (CEPOL)", "European Union Agency for Law Enforcement Training (CEPOL)", "Budapest, Brussels", "stage"],
+    ["Traineeship – European Agency for Safety and Health at Work (EU-OSHA)", "European Agency for Safety and Health at Work (EU-OSHA)", "Bilbao, Brussels", "stage"],
+  ]);
+  assert.match(jobs[0].description, /Duration: 6-12 months/);
+  assert.equal(jobs[0].url, "https://www.cepol.europa.eu/work/careers/traineeships");
+});
+
 test("catalog: every new country has at least one readable board", () => {
   for (const c of ["SE", "NO", "PL", "AT", "CZ", "PT", "ES", "NL"]) {
     assert.ok(CATALOG.some((e) => !e.linkOnly && (e.country === c || e.countries?.includes(c as CatalogEntry["country"]))), c);

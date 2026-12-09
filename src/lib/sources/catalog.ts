@@ -324,6 +324,8 @@ export const COUNTRY_FEEDS: { label: string; handle: string; country: CatalogCou
   { label: "CVMarket.lt", handle: "https://www.cvmarket.lt/rss-listings.xml", country: "LT" },
   { label: "CVMarket.lv", handle: "https://www.cvmarket.lv/rss-listings.xml", country: "LV" },
   { label: "CV Keskus", handle: "https://www.cvkeskus.ee/rss-listings.xml", country: "EE" },
+  // EU institutions' traineeship programmes (Blue Book and agencies): public feed, robots.txt allows it, EU reuse policy.
+  { label: "EU Careers – Traineeships", handle: "https://eu-careers.europa.eu/node/66/rss_en", country: "BE" },
 ];
 export const feedCountry = (handle: string) => COUNTRY_FEEDS.find((f) => f.handle === handle.trim())?.country;
 

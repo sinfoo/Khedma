@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<rss xmlns:atom="http://www.w3.org/2005/Atom" version="2.0">
+  <channel>
+    <title>EU Careers | Traineeships </title>
+    <link>https://eu-careers.europa.eu/working-us/traineeships_en</link>
+    <atom:link href="https://eu-careers.europa.eu/node/66/rss_en" rel="self" type="application/rss+xml"/>
+    <description>EU Careers | Traineeships </description>
+    <language>en</language>
+    <copyright>© European Union, 1995-2026</copyright>
+          <image>
+        <url>https://eu-careers.europa.eu/themes/contrib/oe_theme/dist/eu/images/logo/standard-version/positive/logo-eu--en.svg</url>
+        <title>European Union logo</title>
+        <link>https://eu-careers.europa.eu/working-us/traineeships_en</link>
+      </image>
+        
+    <item>
+  <title>European Union Agency for Law Enforcement Training (CEPOL)</title>
+  <atom:id>https://eu-careers.europa.eu/node/179</atom:id>
+  <link>https://www.cepol.europa.eu/work/careers/traineeships</link>
+  <guid>https://www.cepol.europa.eu/work/careers/traineeships</guid>
+  <description>&lt;p&gt;When: March&lt;br&gt;
+Where: Budapest (Hungary), Brussels (Belgium)&lt;br&gt;
+Duration: 6-12 months&lt;br&gt;
+Allowance: not specified&lt;/p&gt;
+</description>
+  <pubDate>Mon, 07 Dec 2026 15:55:30 +0100</pubDate>
+<category domain="http://publications.europa.eu/resource/authority/corporate-body">Directorate-General for Human Resources and Security</category>
+<category domain="Open to apply">yes</category>
+<category domain="City">Budapest</category>
+<category domain="City">Brussels</category>
+<category domain="Start date">March</category>
+<category domain="http://data.europa.eu/uxp/det">traineeship</category>
+
+</item>
+<item>
+  <title>European Union Agency for Law Enforcement Cooperation (Europol)</title>
+  <atom:id>https://eu-careers.europa.eu/node/188</atom:id>
+  <link>https://www.europol.europa.eu/work-with-us/careers/internships</link>
+  <guid>https://www.europol.europa.eu/work-with-us/careers/internships</guid>
+  <description>&lt;p&gt;When: no fixed start date&lt;br&gt;
+Where: The Hague (The Netherlands)&lt;br&gt;
+Duration: 3-12 months&lt;br&gt;
+Allowance: €1 650&lt;/p&gt;
+</description>
+  <pubDate>Fri, 27 Nov 2026 14:32:00 +0100</pubDate>
+<category domain="http://publications.europa.eu/resource/authority/corporate-body">Directorate-General for Human Resources and Security</category>
+<category domain="Open to apply">no</category>
+<category domain="City">The Hague</category>
+<category domain="Start date">Not specified</category>
+<category domain="http://data.europa.eu/uxp/det">traineeship</category>
+
+</item>
+<item>
+  <title>European Agency for Safety and Health at Work (EU-OSHA)</title>
+  <atom:id>https://eu-careers.europa.eu/node/141</atom:id>
+  <link>https://osha.europa.eu/en/about-eu-osha/careers</link>
+  <guid>https://osha.europa.eu/en/about-eu-osha/careers</guid>
+  <description>&lt;p&gt;When: March, April or September&lt;br&gt;
+Where: Bilbao (Spain) or Brussels (Belgium)&lt;br&gt;
+Duration: 6-12 months&lt;br&gt;
+Allowance: €1 538.16&lt;/p&gt;
+</description>
+  <pubDate>Fri, 27 Nov 2026 14:37:01 +0100</pubDate>
+<category domain="http://publications.europa.eu/resource/authority/corporate-body">Directorate-General for Human Resources and Security</category>
+<category domain="Open to apply">Not specified</category>
+<category domain="City">Bilbao</category>
+<category domain="City">Brussels</category>
+<category domain="Start date">March</category>
+<category domain="Start date">April</category>
+<category domain="Start date">September</category>
+<category domain="http://data.europa.eu/uxp/det">traineeship</category>
+
+</item>
+  </channel>
+</rss>
