@@ -3,6 +3,7 @@ import type { Profile, Source } from "../types";
 import { extractTags, guessType, matchesProfile } from "./classify";
 import { mapLimit, scanCache } from "./http";
 import { canonicalPostingUrl } from "./url";
+import { tidyJob } from "./tidy";
 import * as greenhouse from "./greenhouse";
 import * as lever from "./lever";
 import * as ashby from "./ashby";
@@ -230,7 +231,7 @@ async function readSource(source: { kind: string; handle: string }, profile: Pro
   const listed = await provider.list(source.handle, opts.keywords ?? []);
   const error = listed.error;
   const seen = opts.seen ?? new Set<string>();
-  const all = listed.jobs.map((j) => ({ ...j, url: canonicalPostingUrl(j.url) }));
+  const all = listed.jobs.map((j) => tidyJob({ ...j, url: canonicalPostingUrl(j.url) }));
   // One offer listed twice (two pages, two keywords, an earlier tier) counts once.
   const jobs = all.filter((j) => !seen.has(j.url) && !!seen.add(j.url));
   const dropped: Record<string, number> = {};
@@ -264,7 +265,7 @@ async function readSource(source: { kind: string; handle: string }, profile: Pro
     const enriched = await mapLimit(fresh.slice(0, cap), provider.detailGapMs ? 1 : 3, async (j) => {
       const d = await provider.detail!(j).catch(() => null);
       if (!d) return j;
-      const n = { ...j, ...Object.fromEntries(Object.entries(d).filter(([, v]) => v !== null && v !== undefined && v !== "")) } as NewJob;
+      const n = tidyJob({ ...j, ...Object.fromEntries(Object.entries(d).filter(([, v]) => v !== null && v !== undefined && v !== "")) } as NewJob);
       // Reclassify with the full text; keep a listing-level internship type if the body is vague.
       const t = guessType(n.title, n.description);
       return { ...n, type: t === "emploi" ? j.type : t, tags: extractTags(n.title, n.description) };
