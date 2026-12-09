@@ -1,4 +1,5 @@
-// Shared fetch wrapper: 10s timeout, app User-Agent, one retry on a busy answer, a short cache inside scans. Never throws.
+// Shared fetch wrapper: 10s timeout, app User-Agent, retries with backoff on a busy answer, 3 requests at a time per
+// host, a short cache inside scans. Never throws.
 import { HOSTED } from "@/lib/hosted";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { lookup } from "node:dns/promises";
@@ -47,16 +48,61 @@ function remember(key: string, entry: Cached): void {
   }
 }
 
-/** Statuses worth one more try: the board is busy or restarting, not refusing. */
+/** Statuses worth more tries: the board is busy or restarting, not refusing. */
 const RETRY_STATUS = new Set([429, 502, 503, 504]);
 const RETRY_MAX_WAIT_MS = 5000;
+const RETRY_BUSY = 2;
 
-/** How long a 429/503 asks to wait (Retry-After in seconds or as a date), 1 s when it does not say. */
-export function retryAfterMs(header: string | null, now = Date.now()): number {
-  if (!header) return 1000;
+/** How long a 429/503 asks to wait (Retry-After in seconds or as a date); when it does not say, `fallback`. */
+export function retryAfterMs(header: string | null, now = Date.now(), fallback = 1000): number {
+  if (!header) return fallback;
   const s = Number(header);
   const ms = Number.isFinite(s) ? s * 1000 : new Date(header).getTime() - now;
-  return Number.isFinite(ms) ? Math.max(0, ms) : 1000;
+  return Number.isFinite(ms) ? Math.max(0, ms) : fallback;
+}
+
+/**
+ * At most HOST_LIMIT requests in flight per host, whatever scans or sources ask: many tracked companies share one
+ * ATS host, and one slow board must not hold every slot. Freed slots go to the next waiter in order.
+ * ponytail: per process, like the cache; a shared limit across instances would need a store.
+ */
+const HOST_LIMIT = 3;
+const hosts = ((globalThis as { __khedmaHostSlots?: Map<string, { active: number; queue: (() => void)[] }> }).__khedmaHostSlots ??= new Map());
+
+/** Waits for a slot on the URL's host; resolves to its release, or null when `stop` fired while waiting. */
+export async function hostSlot(url: string, stop?: AbortSignal): Promise<(() => void) | null> {
+  let host: string;
+  try {
+    host = new URL(url).hostname;
+  } catch {
+    return () => {};
+  }
+  let h = hosts.get(host);
+  if (!h) hosts.set(host, (h = { active: 0, queue: [] }));
+  const slots = h;
+  const release = () => {
+    const next = slots.queue.shift();
+    if (next) return next(); // the slot passes on: `active` stays
+    if (--slots.active === 0) hosts.delete(host);
+  };
+  if (slots.active < HOST_LIMIT) {
+    slots.active++;
+    return release;
+  }
+  if (stop?.aborted) return null;
+  return new Promise((resolve) => {
+    const go = () => {
+      stop?.removeEventListener("abort", quit);
+      resolve(release);
+    };
+    const quit = () => {
+      const i = slots.queue.indexOf(go);
+      if (i >= 0) slots.queue.splice(i, 1);
+      resolve(null);
+    };
+    slots.queue.push(go);
+    stop?.addEventListener("abort", quit, { once: true });
+  });
 }
 
 export async function getText(
@@ -72,10 +118,13 @@ export async function getText(
     scope!.hits++;
     return { text: hit.text };
   }
-  // One more try after a busy answer or a dropped connection; a timeout or a Stop is final.
+  // Two more tries after a busy answer (1 s then 2 s unless Retry-After says), one after a dropped connection;
+  // a timeout or a Stop is final.
   for (let attempt = 0; ; attempt++) {
+    if (stop?.aborted) return { text: "", error: `Stopped for ${url}` };
+    const release = await hostSlot(url, stop);
+    if (!release) return { text: "", error: `Stopped for ${url}` };
     try {
-      if (stop?.aborted) return { text: "", error: `Stopped for ${url}` };
       const timeout = AbortSignal.timeout(opts.timeoutMs ?? 10_000);
       const { res } = await publicFetch(url, {
         method: opts.body === undefined ? "GET" : "POST",
@@ -97,8 +146,8 @@ export async function getText(
       }
       // Any other answer means the board was really asked, whatever it said.
       if (scope) scope.misses++;
-      if (RETRY_STATUS.has(res.status) && attempt === 0) {
-        const wait = retryAfterMs(res.headers.get("retry-after"));
+      if (RETRY_STATUS.has(res.status) && attempt < RETRY_BUSY) {
+        const wait = retryAfterMs(res.headers.get("retry-after"), Date.now(), 1000 * 2 ** attempt);
         if (wait <= RETRY_MAX_WAIT_MS) {
           await sleep(wait, stop);
           continue;
@@ -116,6 +165,9 @@ export async function getText(
       }
       if (scope) scope.misses++;
       return { text: "", error: `${name === "TimeoutError" ? "Timeout" : name === "AbortError" ? "Stopped" : "Network error"} for ${url}: ${(e as Error).message}` };
+    } finally {
+      // Held through a retry's pause on purpose: a busy host gets fewer requests, not the next waiter's.
+      release();
     }
   }
 }

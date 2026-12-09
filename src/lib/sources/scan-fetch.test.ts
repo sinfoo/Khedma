@@ -151,7 +151,7 @@ test("outside a scan nothing is cached, and errors are never kept", async () => 
   assert.equal((await scanCache.run(scope, () => getText("https://example.com/api"))).text, "fine", "the failure was not served again");
 });
 
-test("a busy board (429, 503) gets one more try, a refusal does not", async () => {
+test("a busy board (429, 503) gets two more tries, a refusal does not", async () => {
   let n = 0;
   route = () => (++n === 1 ? new Response("busy", { status: 503, headers: { "retry-after": "0" } }) : new Response("ok"));
   assert.deepEqual(await getText("https://example.com/busy"), { text: "ok" });
@@ -160,7 +160,7 @@ test("a busy board (429, 503) gets one more try, a refusal does not", async () =
   asked.length = 0;
   route = () => new Response("slow down", { status: 429, headers: { "retry-after": "0" } });
   assert.match((await getText("https://example.com/limited")).error ?? "", /HTTP 429/);
-  assert.equal(asked.length, 2, "two tries, not a loop");
+  assert.equal(asked.length, 3, "three tries, not a loop");
 
   asked.length = 0;
   route = () => new Response("come back in an hour", { status: 429, headers: { "retry-after": "3600" } });
@@ -173,8 +173,45 @@ test("a busy board (429, 503) gets one more try, a refusal does not", async () =
   assert.equal(asked.length, 1);
 
   assert.equal(retryAfterMs(null), 1000);
+  assert.equal(retryAfterMs(null, 0, 2000), 2000, "the backoff when the board does not say");
   assert.equal(retryAfterMs("2"), 2000);
   assert.equal(retryAfterMs("Wed, 21 Oct 2026 07:28:10 GMT", Date.parse("2026-10-21T07:28:00Z")), 10_000);
+});
+
+test("at most three requests run at once on one host, and Stop frees a request waiting for a slot", async () => {
+  let inFlight = 0;
+  let peak = 0;
+  const gates: (() => void)[] = [];
+  route = () => {
+    peak = Math.max(peak, ++inFlight);
+    return new Promise<Response>((resolve) => gates.push(() => (inFlight--, resolve(new Response("ok")))));
+  };
+  // The DNS check before each fetch takes a moment: wait for the requests to arrive, then a little more.
+  const until = async (n: number) => {
+    for (let i = 0; i < 300 && gates.length < n; i++) await new Promise((r) => setTimeout(r, 10));
+    await new Promise((r) => setTimeout(r, 50));
+  };
+  const all = Promise.all(Array.from({ length: 5 }, (_, i) => getText(`https://example.com/slow${i}`)));
+  const other = getText("https://example.org/");
+  await until(4);
+  assert.equal(gates.length, 4, "three on example.com, the other host is not held up");
+  gates.splice(0).forEach((g) => g());
+  await until(2);
+  gates.splice(0).forEach((g) => g());
+  assert.ok((await all).every((r) => r.text === "ok"));
+  await other;
+  assert.equal(peak, 4, "3 on example.com + 1 on example.org");
+
+  route = () => new Promise<Response>((resolve) => gates.push(() => resolve(new Response("ok"))));
+  const busy = Array.from({ length: 3 }, (_, i) => getText(`https://example.com/slowb${i}`));
+  const stop = new AbortController();
+  const waiting = getText("https://example.com/slowqueued", undefined, { signal: stop.signal });
+  await until(3);
+  assert.equal(gates.length, 3, "the fourth waits for a slot");
+  stop.abort();
+  assert.match((await waiting).error ?? "", /Stopped/);
+  gates.splice(0).forEach((g) => g());
+  await Promise.all(busy);
 });
 
 test("a second query of the same board counts and returns each offer once, and known offers are refreshed", async () => {
