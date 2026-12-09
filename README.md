@@ -78,6 +78,7 @@ Online, every student signs up with an e-mail and a password; Khedma shows a one
 |---|---|
 | `KHEDMA_HOSTED=1` | turns on accounts and per-account databases |
 | `AUTH_SECRET` | 32+ random characters; signs sessions and seals stored API keys |
+| `AUTH_SECRET_PREVIOUS` | Optional, during a rotation: the old `AUTH_SECRET`. Sessions and saved keys signed with it still work and are re-signed; remove it after 30 days |
 | `TURSO_ORG`, `TURSO_REGION`, `TURSO_GROUP` | where the databases live |
 | `TURSO_GROUP_TOKEN` | database access for the group |
 | `TURSO_PLATFORM_TOKEN` | creates and deletes a database per account |

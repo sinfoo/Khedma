@@ -1,7 +1,7 @@
 // Account primitives for hosted mode: password and recovery-code hashing, the signed session cookie, input checks.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { checkEmail, checkPassword, formAge, formStamp, hashSecret, newRecoveryCode, readSession, renewSession, signSession, verifySecret } from "./auth";
+import { checkEmail, checkPassword, formAge, formStamp, hashSecret, newRecoveryCode, readSession, previousSecret, renewSession, signSession, verifySecret } from "./auth";
 import { passwordScore } from "./password";
 
 const SECRET = "x".repeat(32);
@@ -72,4 +72,18 @@ test("the sign-up form stamp gives its age and refuses forgeries", () => {
   assert.equal(formAge(s, 5000, SECRET), 4000);
   assert.equal(formAge(s.replace("1000", "1"), 5000, SECRET), null);
   for (const bad of ["", "abc", "1000.x"]) assert.equal(formAge(bad, 5000, SECRET), null);
+});
+
+test("secret rotation: the previous secret is used only when long enough", () => {
+  const was = process.env.AUTH_SECRET_PREVIOUS;
+  process.env.AUTH_SECRET_PREVIOUS = "short";
+  assert.equal(previousSecret(), "");
+  const old = "o".repeat(32);
+  process.env.AUTH_SECRET_PREVIOUS = old;
+  assert.equal(previousSecret(), old);
+  const token = signSession("u1", "s1", 0, old);
+  assert.equal(readSession(token, 1, "n".repeat(32)), null);
+  assert.deepEqual(readSession(token, 1, previousSecret()), { userId: "u1", stamp: "s1" });
+  if (was === undefined) delete process.env.AUTH_SECRET_PREVIOUS;
+  else process.env.AUTH_SECRET_PREVIOUS = was;
 });

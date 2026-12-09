@@ -4,6 +4,7 @@
 // Settings are encrypted before they reach the user's database.
 import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from "node:crypto";
 import { authSecret } from "./accounts";
+import { previousSecret } from "./auth";
 import { db, kvGet, kvSet } from "./db";
 import { HOSTED } from "./hosted";
 import { CATALOG } from "./sources/catalog";
@@ -54,7 +55,15 @@ function stored(name: string): string {
   }
   if (typeof v !== "string" || !v.trim()) return "";
   // A laptop has no session secret: a sealed value there cannot be opened.
-  if (v.startsWith(SEALED)) return HOSTED ? openSecret(v, authSecret()).trim() : "";
+  if (v.startsWith(SEALED)) {
+    if (!HOSTED) return "";
+    const now = openSecret(v, authSecret());
+    if (now || !previousSecret()) return now.trim();
+    // Sealed before a secret rotation: open it with the previous secret and seal it again with the new one.
+    const old = openSecret(v, previousSecret()).trim();
+    if (old) kvSet(KEY_PREFIX + name, sealSecret(old, authSecret()));
+    return old;
+  }
   // Saved in plain text before encryption existed: seal it now online.
   if (HOSTED) kvSet(KEY_PREFIX + name, sealSecret(v.trim(), authSecret()));
   return v.trim();

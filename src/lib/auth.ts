@@ -49,6 +49,16 @@ export function readSession(token: string | undefined, now: number, secret: stri
 }
 
 /**
+ * The secret before the last rotation, or "". To rotate: move AUTH_SECRET to AUTH_SECRET_PREVIOUS, set a new
+ * AUTH_SECRET, and drop the previous one after SESSION_DAYS. Sessions and saved keys signed with it keep working
+ * and are re-signed with the new one on use.
+ */
+export const previousSecret = () => {
+  const p = process.env.AUTH_SECRET_PREVIOUS ?? "";
+  return p.length >= 32 ? p : "";
+};
+
+/**
  * Sliding session: a valid token signed more than a day ago comes back re-signed for another 30 days, else null.
  * The stamp is kept, so a session ended by a password change or "sign out everywhere" stays ended.
  */

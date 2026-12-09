@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { workUnitAsyncStorage } from "next/dist/server/app-render/work-unit-async-storage.external";
 import { HOSTED } from "./hosted";
-import { SESSION_COOKIE, readSession } from "./auth";
+import { SESSION_COOKIE, previousSecret, readSession } from "./auth";
 import { tursoDb } from "./turso";
 
 const CORE_SCHEMA = `
@@ -61,7 +61,9 @@ export function sessionUser(): string | null {
   const store = workUnitAsyncStorage.getStore();
   if (!store || store.type !== "request") return null;
   if (who.has(store)) return who.get(store)!;
-  const s = readSession(store.cookies.get(SESSION_COOKIE)?.value, Date.now(), authSecret());
+  const token = store.cookies.get(SESSION_COOKIE)?.value;
+  const prev = previousSecret();
+  const s = readSession(token, Date.now(), authSecret()) ?? (prev ? readSession(token, Date.now(), prev) : null);
   const row = s ? (core().prepare("SELECT stamp FROM accounts WHERE id = ?").get(s.userId) as { stamp: string } | undefined) : undefined;
   const id = s && row?.stamp === s.stamp ? s.userId : null;
   who.set(store, id);
