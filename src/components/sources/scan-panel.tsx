@@ -677,8 +677,9 @@ type Blip = { key: string; label: string; st?: SourceStatus };
 
 /** Every planned source with its result, folded by default so the radar stays the focus. */
 function SourceList({ blips, summary, open = false }: { blips: Blip[]; summary: string; open?: boolean }) {
-  const { t } = useT();
+  const { t, locale } = useT();
   const s = t.sources2.radar;
+  const secs = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
   return (
     <details className="group mt-auto border-t border-line px-[18px] py-2.5" open={open}>
       <summary className="flex cursor-pointer list-none items-center gap-1.5 text-[0.75rem] font-semibold text-ink-2">
@@ -691,12 +692,17 @@ function SourceList({ blips, summary, open = false }: { blips: Blip[]; summary: 
           const dot = state === "done" ? "var(--success)" : state === "running" ? "var(--accent)" : state === "error" ? "var(--danger)" : "var(--line-strong)";
           const partial = state === "done" && b.st?.warning ? `${s.srPartial}: ${errorReason(t, b.st.warning)}` : undefined;
           const note = partial ?? (state === "done" && b.st?.cached ? s.srCached : undefined);
-          const sr = state === "done" ? `${fmt(s.srKept, { n: b.st?.added ?? 0 })}${note ? ` (${note})` : ""}` : state === "error" ? `${s.srError}: ${errorReason(t, b.st?.error)}` : state === "running" ? s.srRunning : state === "stopped" ? s.srStopped : s.srQueued;
+          // Per-source time, to spot slow boards: shown on hover, and after the count from 10 s.
+          const took = b.st?.ms && (state === "done" || state === "error") ? `${secs.format(b.st.ms / 1000)} s` : "";
+          const slow = !!took && b.st!.ms! >= 10_000;
+          const sr = (state === "done" ? `${fmt(s.srKept, { n: b.st?.added ?? 0 })}${note ? ` (${note})` : ""}` : state === "error" ? `${s.srError}: ${errorReason(t, b.st?.error)}` : state === "running" ? s.srRunning : state === "stopped" ? s.srStopped : s.srQueued) + (took ? `, ${took}` : "");
+          const tip = state === "error" ? errorReason(t, b.st?.error) : state === "stopped" ? s.srStopped : note;
           return (
-            <li key={b.key} className={`inline-flex h-6 items-center gap-1.5 whitespace-nowrap rounded-full border pl-1.5 pr-2 text-[0.7rem] font-semibold transition-all ${cls} ${state === "stopped" ? "opacity-60" : ""}`} title={state === "error" ? errorReason(t, b.st?.error) : state === "stopped" ? s.srStopped : note}>
+            <li key={b.key} className={`inline-flex h-6 items-center gap-1.5 whitespace-nowrap rounded-full border pl-1.5 pr-2 text-[0.7rem] font-semibold transition-all ${cls} ${state === "stopped" ? "opacity-60" : ""}`} title={[tip, took].filter(Boolean).join(" · ") || undefined}>
               <span className="size-1.5 rounded-full" style={{ background: dot }} aria-hidden="true" />
               {b.label}
               {state === "done" && <span className="mono opacity-80" aria-hidden="true">+{b.st?.added ?? 0}{partial ? " !" : ""}</span>}
+              {slow && <span className="mono opacity-70" aria-hidden="true">{took}</span>}
               <span className="sr-only">: {sr}</span>
             </li>
           );

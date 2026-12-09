@@ -24,6 +24,8 @@ export interface SourceStatus {
   error?: string;
   /** Done, but part of the source failed (one keyword rate-limited, a page timed out). */
   warning?: string;
+  /** How long the source took, all its keyword tiers and detail pages included. */
+  ms?: number;
 }
 
 export interface ScanPlan {
@@ -138,7 +140,7 @@ export function useScan() {
               setStatus(init);
             }
           } else if (e.type === "source") {
-            const next: SourceStatus = e.status === "running" ? { state: "running" } : { state: e.status, added: e.added, listed: e.listed, kept: e.kept, known: e.known, updated: e.updated, cached: e.cached, dropped: e.dropped, error: e.error, warning: e.warning };
+            const next: SourceStatus = e.status === "running" ? { state: "running" } : { state: e.status, added: e.added, listed: e.listed, kept: e.kept, known: e.known, updated: e.updated, cached: e.cached, dropped: e.dropped, error: e.error, warning: e.warning, ms: e.ms };
             setStatus((st) => {
               const out = { ...st };
               for (const k of keysOf(e)) out[k] = next;
