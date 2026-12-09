@@ -36,6 +36,13 @@ test("a full Greenhouse answer lists every offer, so vanished ones can be closed
   assert.match(asked[0], /boards-api\.greenhouse\.io\/v1\/boards\/acme\/jobs\?content=true/);
 });
 
+test("a full listing names each employer as listed and as cleaned, so offers saved under either spelling close", async () => {
+  route = () => json({ jobs: gh([1]).jobs.map((j) => ({ ...j, company_name: "Acme SARL" })) });
+  const r = await scanSource({ kind: "greenhouse", handle: "acme" }, profile, { keepAll: true });
+  assert.equal(r.jobs[0].company, "Acme");
+  assert.deepEqual(r.listed?.companies, ["Acme SARL", "Acme"]);
+});
+
 test("an HTTP error, a network failure or an empty board never counts as a complete listing", async () => {
   for (const answer of [() => json({ error: "boom" }, 500), () => Promise.reject(new TypeError("fetch failed")), () => json({ jobs: [] })] as Route[]) {
     route = answer;
@@ -230,6 +237,9 @@ test("a source that failed five runs in a row is paused, with its keyword tiers 
   assert.equal(asked.length, 0, "a paused board is not asked");
   route = () => json(gh([1]));
   assert.equal((await scanSource({ kind: "greenhouse", handle: "alive" }, profile)).total, 1, "other boards run");
+  // A keyed board failing for want of a (valid) key is never paused: the key is the user's to fix.
+  route = () => new Response("no", { status: 401 });
+  for (let run = 0; run < 6; run++) assert.doesNotMatch((await scanSource({ kind: "jooble", handle: "tunisia" }, profile)).error ?? "", /^Paused/);
 });
 
 test("detail pages are budgeted per source run, across its keyword tiers", async () => {

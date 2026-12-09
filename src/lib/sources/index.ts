@@ -265,7 +265,8 @@ async function readSource(source: { kind: string; handle: string }, profile: Pro
   const seen = opts.seen ?? new Set<string>();
   const listed = await provider.list(source.handle, opts.keywords ?? []);
   const error = listed.error;
-  if (!scanSignal.getStore()?.aborted) recordOutcome(key, seen, !!error && !listed.jobs.length);
+  // Keyed boards are left out: a missing or wrong key is the user's to fix, and online the pause would hit every account.
+  if (!scanSignal.getStore()?.aborted && !CATALOG.some((c) => c.kind === source.kind && c.needsEnv)) recordOutcome(key, seen, !!error && !listed.jobs.length);
   const all = listed.jobs.map((j) => tidyJob({ ...j, url: canonicalPostingUrl(j.url) }));
   // One offer listed twice (two pages, two keywords, an earlier tier) counts once.
   const jobs = all.filter((j) => !seen.has(j.url) && !!seen.add(j.url));
@@ -311,6 +312,7 @@ async function readSource(source: { kind: string; handle: string }, profile: Pro
     }, provider.detailGapMs ?? 400);
     out = [...enriched, ...fresh.slice(cap)].filter(keep);
   }
-  const complete = !error && all.length && FULL_BOARDS.has(source.kind) ? { urls: all.map((j) => j.url), companies: [...new Set(all.map((j) => j.company))] } : undefined;
+  // Employers as listed and as cleaned: saved offers may carry either spelling ("Acme SARL", "Acme").
+  const complete = !error && all.length && FULL_BOARDS.has(source.kind) ? { urls: all.map((j) => j.url), companies: [...new Set([...listed.jobs.map((j) => j.company.trim()), ...all.map((j) => j.company)])] } : undefined;
   return { jobs: out, total: jobs.length, matched: matched.length, known: matched.length - fresh.length, updated, dropped, error, listed: complete };
 }
