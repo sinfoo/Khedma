@@ -5,7 +5,7 @@ import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { DEFAULT_SETTINGS, type Profile } from "../types";
 import { clearScanCache, getText, retryAfterMs, scanCache } from "./http";
-import { scanSource } from "./index";
+import { clearFailStreaks, scanSource } from "./index";
 
 type Route = (url: string) => Response | Promise<Response>;
 let route: Route = () => new Response("not stubbed", { status: 599 });
@@ -18,6 +18,7 @@ globalThis.fetch = (async (input: string | URL | Request) => {
 beforeEach(() => {
   asked.length = 0;
   clearScanCache();
+  clearFailStreaks();
 });
 
 const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json" } });
@@ -33,6 +34,13 @@ test("a full Greenhouse answer lists every offer, so vanished ones can be closed
   assert.equal(r.total, 3);
   assert.deepEqual(r.listed?.urls, [1, 2, 3].map((id) => `https://job-boards.greenhouse.io/acme/jobs/${id}`));
   assert.match(asked[0], /boards-api\.greenhouse\.io\/v1\/boards\/acme\/jobs\?content=true/);
+});
+
+test("a full listing names each employer as listed and as cleaned, so offers saved under either spelling close", async () => {
+  route = () => json({ jobs: gh([1]).jobs.map((j) => ({ ...j, company_name: "Acme SARL" })) });
+  const r = await scanSource({ kind: "greenhouse", handle: "acme" }, profile, { keepAll: true });
+  assert.equal(r.jobs[0].company, "Acme");
+  assert.deepEqual(r.listed?.companies, ["Acme SARL", "Acme"]);
 });
 
 test("an HTTP error, a network failure or an empty board never counts as a complete listing", async () => {
@@ -151,7 +159,7 @@ test("outside a scan nothing is cached, and errors are never kept", async () => 
   assert.equal((await scanCache.run(scope, () => getText("https://example.com/api"))).text, "fine", "the failure was not served again");
 });
 
-test("a busy board (429, 503) gets one more try, a refusal does not", async () => {
+test("a busy board (429, 503) gets two more tries, a refusal does not", async () => {
   let n = 0;
   route = () => (++n === 1 ? new Response("busy", { status: 503, headers: { "retry-after": "0" } }) : new Response("ok"));
   assert.deepEqual(await getText("https://example.com/busy"), { text: "ok" });
@@ -160,7 +168,7 @@ test("a busy board (429, 503) gets one more try, a refusal does not", async () =
   asked.length = 0;
   route = () => new Response("slow down", { status: 429, headers: { "retry-after": "0" } });
   assert.match((await getText("https://example.com/limited")).error ?? "", /HTTP 429/);
-  assert.equal(asked.length, 2, "two tries, not a loop");
+  assert.equal(asked.length, 3, "three tries, not a loop");
 
   asked.length = 0;
   route = () => new Response("come back in an hour", { status: 429, headers: { "retry-after": "3600" } });
@@ -173,8 +181,83 @@ test("a busy board (429, 503) gets one more try, a refusal does not", async () =
   assert.equal(asked.length, 1);
 
   assert.equal(retryAfterMs(null), 1000);
+  assert.equal(retryAfterMs(null, 0, 2000), 2000, "the backoff when the board does not say");
   assert.equal(retryAfterMs("2"), 2000);
   assert.equal(retryAfterMs("Wed, 21 Oct 2026 07:28:10 GMT", Date.parse("2026-10-21T07:28:00Z")), 10_000);
+});
+
+test("at most three requests run at once on one host, and Stop frees a request waiting for a slot", async () => {
+  let inFlight = 0;
+  let peak = 0;
+  const gates: (() => void)[] = [];
+  route = () => {
+    peak = Math.max(peak, ++inFlight);
+    return new Promise<Response>((resolve) => gates.push(() => (inFlight--, resolve(new Response("ok")))));
+  };
+  // The DNS check before each fetch takes a moment: wait for the requests to arrive, then a little more.
+  const until = async (n: number) => {
+    for (let i = 0; i < 300 && gates.length < n; i++) await new Promise((r) => setTimeout(r, 10));
+    await new Promise((r) => setTimeout(r, 50));
+  };
+  const all = Promise.all(Array.from({ length: 5 }, (_, i) => getText(`https://example.com/slow${i}`)));
+  const other = getText("https://example.org/");
+  await until(4);
+  assert.equal(gates.length, 4, "three on example.com, the other host is not held up");
+  gates.splice(0).forEach((g) => g());
+  await until(2);
+  gates.splice(0).forEach((g) => g());
+  assert.ok((await all).every((r) => r.text === "ok"));
+  await other;
+  assert.equal(peak, 4, "3 on example.com + 1 on example.org");
+
+  route = () => new Promise<Response>((resolve) => gates.push(() => resolve(new Response("ok"))));
+  const busy = Array.from({ length: 3 }, (_, i) => getText(`https://example.com/slowb${i}`));
+  const stop = new AbortController();
+  const waiting = getText("https://example.com/slowqueued", undefined, { signal: stop.signal });
+  await until(3);
+  assert.equal(gates.length, 3, "the fourth waits for a slot");
+  stop.abort();
+  assert.match((await waiting).error ?? "", /Stopped/);
+  gates.splice(0).forEach((g) => g());
+  await Promise.all(busy);
+});
+
+test("a source that failed five runs in a row is paused, with its keyword tiers counted once", async () => {
+  route = () => new Response("gone", { status: 404 });
+  for (let run = 0; run < 4; run++) {
+    const seen = new Set<string>();
+    // Two keyword tiers of one run: one failure, not two.
+    await scanSource({ kind: "greenhouse", handle: "dead" }, profile, { seen });
+    await scanSource({ kind: "greenhouse", handle: "dead" }, profile, { seen });
+  }
+  assert.match((await scanSource({ kind: "greenhouse", handle: "dead" }, profile)).error ?? "", /HTTP 404/, "fifth failure still asks");
+  asked.length = 0;
+  const paused = await scanSource({ kind: "greenhouse", handle: "Dead " }, profile);
+  assert.match(paused.error ?? "", /^Paused after 5 failed scans in a row/);
+  assert.equal(asked.length, 0, "a paused board is not asked");
+  route = () => json(gh([1]));
+  assert.equal((await scanSource({ kind: "greenhouse", handle: "alive" }, profile)).total, 1, "other boards run");
+  // A keyed board failing for want of a (valid) key is never paused: the key is the user's to fix.
+  route = () => new Response("no", { status: 401 });
+  for (let run = 0; run < 6; run++) assert.doesNotMatch((await scanSource({ kind: "jooble", handle: "tunisia" }, profile)).error ?? "", /^Paused/);
+});
+
+test("detail pages are budgeted per source run, across its keyword tiers", async () => {
+  let round = 0;
+  const details: string[] = [];
+  route = (url) => {
+    if (/\/postings\?/.test(url)) return json({ totalFound: 2, content: [1, 2].map((n) => ({ id: `${round}${n}`, name: `Stage ${round}${n}` })) });
+    details.push(url);
+    return json({ jobAd: { sections: { jobDescription: { text: "<p>Stage PFE en data</p>" } } } });
+  };
+  const opts = { keepAll: true, maxDetails: 3, seen: new Set<string>() };
+  const first = await scanSource({ kind: "smartrecruiters", handle: "acme" }, profile, opts);
+  assert.deepEqual([details.length, first.jobs.length], [2, 2]);
+  round = 1;
+  clearScanCache();
+  const second = await scanSource({ kind: "smartrecruiters", handle: "acme" }, profile, opts);
+  assert.equal(details.length, 3, "one page left of the budget of 3");
+  assert.equal(second.jobs.length, 2, "offers past the budget are kept without their detail");
 });
 
 test("a second query of the same board counts and returns each offer once, and known offers are refreshed", async () => {

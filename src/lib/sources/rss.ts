@@ -45,10 +45,20 @@ export function parseRss(xml: string, feedUrl: string): NewJob[] {
   const items = [...xml.matchAll(new RegExp(`<${kind}\\b[^>]*>([\\s\\S]*?)<\\/${kind}>`, "gi"))].map((m) => m[1]);
 
   const out: NewJob[] = [];
+  const euTraineeships = /^https:\/\/eu-careers\.europa\.eu\//i.test(feedUrl);
   for (const it of items) {
     const rawTitle = tag(it, "title");
     const url = link(it);
     if (!rawTitle || !url) continue;
+    if (euTraineeships) {
+      // EU Careers lists one traineeship programme per institution, open or not: keep the open ones as internships.
+      const category = (domain: string) => [...it.matchAll(new RegExp(`<category domain="${domain}">([^<]*)</category>`, "gi"))].map((m) => decodeEntities(m[1]).trim());
+      if (category("Open to apply")[0]?.toLowerCase() === "no") continue;
+      const description = htmlToText(tag(it, "description") ?? "");
+      const title = `Traineeship – ${rawTitle}`;
+      out.push({ title, company: rawTitle, location: category("City").join(", "), remote: false, url, source: "rss", type: "stage", description, tags: extractTags(title, description), posted_at: normalizeDate(tag(it, "pubDate")), deadline: null });
+      continue;
+    }
     const region = tag(it, "region") ?? tag(it, "location");
     const { title, company, location } = splitTitle(rawTitle, !region);
     const body = tag(it, "content:encoded") ?? tag(it, "content") ?? tag(it, "description") ?? tag(it, "summary") ?? "";

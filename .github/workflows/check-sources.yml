@@ -1,0 +1,31 @@
+# Daily live check of every job board connector. A red run means a keyless board listed nothing from a
+# datacenter address: its page changed, it is down, or it refuses hosted IPs (mark it local-only in the catalog).
+name: check-sources
+
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Check sources
+        run: |
+          set -o pipefail
+          npm run --silent check:sources -- --strict | tee check.txt
+      - name: Summary
+        if: always()
+        run: |
+          { echo '```'; cat check.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

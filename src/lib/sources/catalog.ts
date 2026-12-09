@@ -38,6 +38,8 @@ export interface CatalogEntry {
   keywords: boolean;
   /** Cannot be scanned; only opened in the browser through `searchUrl`. */
   linkOnly?: true;
+  /** The board refuses datacenter addresses: scanned by the desktop app only, never by the hosted server (the daily check-sources run shows which). */
+  localOnly?: true;
   /** Free API key(s), entered in Settings or .env.local (providerKey); Settings lists them from here, and the catalog links there while one is missing. */
   needsEnv?: string[];
   /** Countries the board covers besides `country`: a country search runs it once for the chosen ones (a slug handle gets their codes, "nl,de"). */
@@ -322,6 +324,9 @@ export const COUNTRY_FEEDS: { label: string; handle: string; country: CatalogCou
   { label: "CVMarket.lt", handle: "https://www.cvmarket.lt/rss-listings.xml", country: "LT" },
   { label: "CVMarket.lv", handle: "https://www.cvmarket.lv/rss-listings.xml", country: "LV" },
   { label: "CV Keskus", handle: "https://www.cvkeskus.ee/rss-listings.xml", country: "EE" },
+  // EU institutions' traineeship programmes (Blue Book and agencies): public feed linked from the page, robots.txt
+  // allows it, content under CC BY 4.0 per the EU legal notice (european-union.europa.eu/legal-notice_en), checked 2026-12-09.
+  { label: "EU Careers – Traineeships", handle: "https://eu-careers.europa.eu/node/66/rss_en", country: "BE" },
 ];
 export const feedCountry = (handle: string) => COUNTRY_FEEDS.find((f) => f.handle === handle.trim())?.country;
 

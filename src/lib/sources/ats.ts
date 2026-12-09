@@ -5,6 +5,7 @@ import { decodeEntities, htmlToText, pickMeta } from "./html";
 import { getText, mapLimit, prettySlug } from "./http";
 import { importFromUrl, validatePublicUrl } from "./url";
 import { parseWorkdayBoard } from "./ats-more";
+import { jobviteSlug, oracleSite, scanKnownCareers } from "./careers-ats";
 
 export type AtsKind = "greenhouse" | "lever" | "ashby" | "workable" | "smartrecruiters" | "recruitee" | "personio" | "pinpoint" | "workday" | "teamtailor" | "bamboohr" | "breezy" | "gem" | "rippling" | "flatchr" | "jobscore" | "join" | "softgarden" | "successfactors" | "icims" | "rss" | "careers";
 
@@ -67,6 +68,13 @@ export function detectAtsUrl(raw: string): Detected | null {
   if (host === "join.com" && seg[0] === "companies" && seg[1] && SLUG_RE.test(seg[1])) return { kind: "join", handle: seg[1], label: prettySlug(seg[1]), ats: "JOIN" };
   if ((m = /^([a-z0-9-]+)\.softgarden\.io$/.exec(host)) && !SUB_RESERVED.has(m[1])) return { kind: "softgarden", handle: m[1], label: prettySlug(m[1]), ats: "softgarden" };
   if ((m = /^careers-([a-z0-9-]+)\.icims\.com$/.exec(host))) return { kind: "icims", handle: m[1], label: prettySlug(m[1]), ats: "iCIMS" };
+  // Homerun publishes every company's openings as a public Atom feed.
+  if ((m = /^([a-z0-9-]+)\.homerun\.co$/.exec(host)) && !SUB_RESERVED.has(m[1]) && m[1] !== "feed") return { kind: "rss", handle: `https://feed.homerun.co/${m[1]}`, label: prettySlug(m[1]), ats: "Homerun" };
+  // Read as careers pages through their public listing (careers-ats.ts).
+  const jv = jobviteSlug(u);
+  if (jv) return { kind: "careers", handle: `https://jobs.jobvite.com/${jv}/jobs`, label: prettySlug(jv), ats: "Jobvite" };
+  const orc = oracleSite(u);
+  if (orc) return { kind: "careers", handle: `https://${orc.host}/hcmUI/CandidateExperience/en/sites/${orc.site}`, label: prettySlug(orc.host.split(".")[0]), ats: "Oracle Recruiting" };
   return null;
 }
 
@@ -113,6 +121,7 @@ export function detectAtsInHtml(html: string): Detected | null {
     const tag = l[0];
     if (!/type\s*=\s*["']application\/(rss|atom)\+xml["']/i.test(tag)) continue;
     const href = /href\s*=\s*["']([^"']+)["']/i.exec(tag)?.[1];
+    if (href && /^https:\/\/feed\.homerun\.co\//i.test(href)) return { kind: "rss", handle: decodeEntities(href), label: "", ats: "Homerun" };
     if (href && /job|career|carri|offre|emploi|vacanc/i.test(href) && /^https?:\/\//i.test(href)) return { kind: "rss", handle: decodeEntities(href), label: "", ats: "RSS" };
   }
   return null;
@@ -232,6 +241,8 @@ const foldTxt = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]
 export async function scanCareersPage(handle: string, keywords: string[] = []): Promise<{ jobs: NewJob[]; error?: string }> {
   const { url, error } = validatePublicUrl(handle);
   if (!url) return { jobs: [], error };
+  const known = await scanKnownCareers(url, keywords);
+  if (known) return known;
   const res = await getText(url.toString(), HTML_ACCEPT, { timeoutMs: 12_000 });
   if (res.error) return { jobs: [], error: res.error };
   const company = labelFor(url, res.text);
@@ -253,7 +264,7 @@ export async function scanCareersPage(handle: string, keywords: string[] = []): 
   for (const j of pages) {
     if (!j || seen.has(j.url)) continue;
     seen.add(j.url);
-    jobs.push({ ...j, company: j.company === url.hostname.replace(/^www\./, "") ? company : j.company });
+    jobs.push({ ...j, company: !j.company || j.company === url.hostname.replace(/^www\./, "") ? company : j.company });
   }
   return { jobs };
 }

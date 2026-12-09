@@ -17,6 +17,22 @@ export function decodeEntities(s: string): string {
   });
 }
 
+/**
+ * One-line field text (title, company, place) from any board: entities decoded (twice for "&amp;amp;"), stray tags
+ * dropped, Unicode composed (NFC), zero-width and control characters removed, spaces collapsed.
+ */
+export function cleanText(s: string): string {
+  let t = decodeEntities(s);
+  if (/&(#x?[0-9a-f]+|[a-z]+);/i.test(t)) t = decodeEntities(t);
+  return t
+    .replace(/<\/?[a-z!][^>]*>/gi, " ")
+    .normalize("NFC")
+    .replace(/[​-‍⁠﻿­]/g, "")
+    .replace(/[\u0000-\u001F\u007F-\u009F  -   　]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 /** HTML fragment or document -> readable plain text. */
 export function htmlToText(html: string): string {
   let s = html

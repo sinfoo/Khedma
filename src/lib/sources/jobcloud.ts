@@ -1,5 +1,5 @@
 // jobs.ch and jobup.ch (Switzerland, same JobCloud engine). Their /api/ is disallowed by robots.txt, but the
-// public search page embeds a schema.org ItemList of JobPosting entries, and the detail page a full JobPosting.
+// public search page carries its results in the `__INIT__` state script, and the detail page a full JobPosting.
 import type { NewJob } from "../db";
 import type { SourceKind } from "../types";
 import { extractTags, guessRemote, guessType, normalizeDate } from "./classify";
@@ -20,62 +20,62 @@ export function jobcloudSearchUrl(site: JobCloudSite, term: string, location = "
 }
 
 interface LdPosting {
-  title?: string;
   description?: string;
-  datePosted?: string;
   validThrough?: string;
-  employmentType?: string;
-  url?: string;
-  hiringOrganization?: { name?: string };
-  jobLocation?: { address?: { addressLocality?: string; addressCountry?: string } } | { address?: { addressLocality?: string; addressCountry?: string } }[];
 }
 
-function toJob(it: LdPosting, site: JobCloudSite): NewJob | null {
-  if (!it.title || !it.url) return null;
-  const title = it.title.trim();
-  const loc = Array.isArray(it.jobLocation) ? it.jobLocation[0] : it.jobLocation;
-  const location = [loc?.address?.addressLocality, loc?.address?.addressCountry === "CH" ? "Switzerland" : loc?.address?.addressCountry].filter(Boolean).join(", ");
-  const description = htmlToText(it.description ?? "");
-  // The listing's description is boilerplate ("We are looking for X to join our team."); keep the contract only.
-  const body = /to join our team\.?$/i.test(description) ? "" : description;
+interface InitVacancy {
+  id?: string;
+  title?: string;
+  company?: { name?: string };
+  place?: string;
+  locations?: { city?: string; countryCode?: string }[];
+  publicationDate?: string;
+  initialPublicationDate?: string;
+  salary?: { currency?: string; unit?: string; range?: { minValue?: number; maxValue?: number } };
+}
+type InitState = { vacancy?: { results?: { main?: { results?: InitVacancy[] } } } };
+
+/** The page's `__INIT__ = {…};` state, or null. A JSON string cannot hold a raw newline, so the first "};\n" ends it. */
+function initState(html: string): InitState | null {
+  const i = html.indexOf("__INIT__ = ");
+  if (i < 0) return null;
+  const end = html.indexOf("};\n", i);
+  try {
+    return JSON.parse(html.slice(i + 11, end < 0 ? undefined : end + 1)) as InitState;
+  } catch {
+    return null;
+  }
+}
+
+function toJob(v: InitVacancy, site: JobCloudSite): NewJob | null {
+  if (!v.title || !v.id || !/^[0-9a-f-]{36}$/i.test(v.id)) return null;
+  const title = v.title.trim();
+  const loc = v.locations?.[0];
+  const location = [loc?.city || v.place, !loc?.countryCode || loc.countryCode === "CH" ? "Switzerland" : loc.countryCode].filter(Boolean).join(", ");
+  const r = v.salary?.range;
+  const pay = r?.minValue ? `Salary: ${v.salary!.currency ?? "CHF"} ${r.minValue}${r.maxValue && r.maxValue !== r.minValue ? `–${r.maxValue}` : ""} per ${(v.salary!.unit ?? "year").toLowerCase()}` : "";
   return {
     title,
-    company: it.hiringOrganization?.name?.trim() || (site === "jobsch" ? "jobs.ch" : "jobup.ch"),
+    company: v.company?.name?.trim() || (site === "jobsch" ? "jobs.ch" : "jobup.ch"),
     location,
-    remote: guessRemote(`${title} ${body.slice(0, 400)}`),
-    url: it.url,
+    remote: guessRemote(title),
+    // One segment after detail/: robots.txt disallows detail/*/*/*.
+    url: `${SITES[site].base}${SITES[site].path}detail/${v.id}/`,
     source: site as SourceKind,
-    type: guessType(`${title} ${it.employmentType ?? ""}`, body),
-    description: [it.employmentType && `Contract: ${it.employmentType}`, body].filter(Boolean).join("\n\n"),
-    tags: extractTags(title, body),
-    posted_at: normalizeDate(it.datePosted),
-    deadline: normalizeDate(it.validThrough),
+    type: guessType(title, ""),
+    description: pay,
+    tags: extractTags(title, ""),
+    posted_at: normalizeDate(v.publicationDate ?? v.initialPublicationDate),
+    deadline: null,
   };
 }
 
-/** Search page HTML -> offers from its JSON-LD ItemList. */
-export function parseJobcloudSearch(html: string, site: JobCloudSite): NewJob[] {
-  const out: NewJob[] = [];
-  const re = /<script\b[^>]*type\s*=\s*["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(html))) {
-    let data: unknown;
-    try {
-      data = JSON.parse(m[1].trim());
-    } catch {
-      continue;
-    }
-    const blocks = Array.isArray(data) ? data : [data];
-    for (const b of blocks as { "@type"?: string; itemListElement?: { item?: LdPosting & { "@type"?: string } }[] }[]) {
-      if (b?.["@type"] !== "ItemList") continue;
-      for (const li of b.itemListElement ?? []) {
-        if (li.item?.["@type"] !== "JobPosting") continue;
-        const j = toJob(li.item, site);
-        if (j) out.push(j);
-      }
-    }
-  }
-  return out;
+/** Search page HTML -> offers from its `__INIT__` state (vacancy.results.main.results); null when the page has none. */
+export function parseJobcloudSearch(html: string, site: JobCloudSite): NewJob[] | null {
+  const state = initState(html);
+  if (!state) return null;
+  return (state.vacancy?.results?.main?.results ?? []).map((v) => toJob(v, site)).filter((j): j is NewJob => !!j);
 }
 
 /** Detail page HTML -> full description (JSON-LD JobPosting). */
@@ -100,9 +100,9 @@ export function make(site: JobCloudSite) {
           continue;
         }
         const found = parseJobcloudSearch(text, site);
-        // The board is now a single-page app: without its JSON-LD list a 200 page says "layout changed", not "0 offers".
-        if (!found.length && !/"ItemList"/.test(text)) error = "page layout changed (no job list in the HTML)";
-        jobs.push(...found);
+        // A 200 page without the state script means the layout changed; with it, no result is a real "0 offers".
+        if (!found) error = "page layout changed (no job list in the HTML)";
+        jobs.push(...(found ?? []));
         await sleep(800);
       }
       return { jobs, error: jobs.length ? undefined : error };
@@ -112,8 +112,8 @@ export function make(site: JobCloudSite) {
       if (error) return null;
       const d = parseJobcloudDetail(text);
       if (!d) return null;
-      const contract = job.description.split("\n")[0];
-      return { ...d, description: [contract.startsWith("Contract:") ? contract : "", d.description].filter(Boolean).join("\n\n") };
+      const pay = job.description.split("\n")[0];
+      return { ...d, description: [pay.startsWith("Salary:") ? pay : "", d.description].filter(Boolean).join("\n\n") };
     },
   };
 }
