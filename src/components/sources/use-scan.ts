@@ -108,7 +108,7 @@ export function useScan() {
       const res = await req();
       if (res.status === 204) return null;
       if (res.status === 409) return { kind: "busy" };
-      if (!res.ok || !res.body) return { kind: "error", error: `HTTP ${res.status}` };
+      if (!res.ok || !res.body) return { kind: "error", error: ((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? `HTTP ${res.status}` };
       started = Number(res.headers.get("x-scan-started")) || Date.now();
       finished = Number(res.headers.get("x-scan-finished")) || 0;
       setStartedAt(started);
