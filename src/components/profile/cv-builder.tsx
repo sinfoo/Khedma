@@ -8,6 +8,7 @@ import { fmt } from "@/lib/i18n/dict";
 import { useToast } from "@/components/kit/toast";
 import { Progress } from "@/components/kit";
 import { COUNTRIES } from "@/lib/geo";
+import { SKILL_SUGGESTIONS } from "@/lib/cv/model";
 import { atsVerify } from "@/lib/cv/ats-check";
 import { DOC_TEMPLATES, docFontFamily, type DocStyle } from "@/lib/cv/doc-style";
 import type { Paper } from "@/lib/cv/export";
@@ -401,7 +402,7 @@ export function CvBuilder({ initial, saved, profileMd, ai, fonts, paper }: { ini
                 </div>
               </div>
             )}
-            <ChipInput id="b-skills" label={m.skills.label} values={b.skills} placeholder={m.skills.ph} onChange={(v) => patch({ skills: v })} max={60} />
+            <ChipInput id="b-skills" label={m.skills.label} values={b.skills} placeholder={m.skills.ph} onChange={(v) => patch({ skills: v })} suggestions={SKILL_SUGGESTIONS} max={60} />
             {groups.length > 0 && (
               <dl className="grid gap-1.5 text-sm sm:grid-cols-[max-content_1fr] sm:gap-x-3">
                 {groups.map(([g, xs]) => (
