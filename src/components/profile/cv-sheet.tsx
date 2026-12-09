@@ -38,6 +38,7 @@ export function Zoom({ children, clip, className = "" }: { children: ReactNode; 
     const page = el?.firstElementChild as HTMLElement | null;
     if (!el || !page) return;
     const measure = () => {
+      if (!page.offsetWidth) return; // hidden (an inactive tab): nothing to measure, and 0/0 would be NaN
       const scale = Math.min(1, el.clientWidth / page.offsetWidth);
       setZ({ scale, height: page.offsetHeight * scale });
     };
