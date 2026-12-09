@@ -1,7 +1,7 @@
 import type { NewJob } from "../db";
 import type { Profile, Source } from "../types";
 import { extractTags, guessType, matchesProfile } from "./classify";
-import { mapLimit, scanCache } from "./http";
+import { mapLimit, scanCache, scanSignal } from "./http";
 import { canonicalPostingUrl } from "./url";
 import { tidyJob } from "./tidy";
 import * as greenhouse from "./greenhouse";
@@ -221,6 +221,30 @@ const detailsUsed = new WeakMap<Set<string>, number>();
 /** Crawl-delay pauses one source run may spend between detail pages. */
 const DETAIL_PAUSE_BUDGET_MS = 60_000;
 
+/**
+ * A source that failed FAIL_LIMIT runs in a row rests for PAUSE_MS: scans skip it with a "Paused after…" error
+ * instead of asking a dead board again, then one run tries it again (one more failure pauses it again). A run is
+ * counted once, whatever its keyword tiers (they share `seen`); a stopped run does not count.
+ * ponytail: in memory per process, so a restart forgets it; keep the streak on the sources row to switch a saved
+ * source off for good.
+ */
+const FAIL_LIMIT = 5;
+const PAUSE_MS = 24 * 3_600_000;
+const streaks = ((globalThis as { __khedmaFailStreaks?: Map<string, { fails: number; run?: object; until?: number }> }).__khedmaFailStreaks ??= new Map());
+export const clearFailStreaks = () => streaks.clear();
+
+function recordOutcome(key: string, run: object, failed: boolean): void {
+  if (!failed) return void streaks.delete(key);
+  const s = streaks.get(key) ?? { fails: 0 };
+  if (s.run === run) return;
+  s.run = run;
+  if (++s.fails >= FAIL_LIMIT) {
+    s.until = Date.now() + PAUSE_MS;
+    s.fails = FAIL_LIMIT - 1;
+  }
+  streaks.set(key, s);
+}
+
 /** Scan one source: list, dedupe by url, filter, refresh and skip known offers, enrich the new ones with detail pages. */
 export function scanSource(source: { kind: string; handle: string }, profile: Profile, opts: ScanOptions = {}): Promise<ScanResult> {
   const requests = { hits: 0, misses: 0 };
@@ -233,9 +257,13 @@ export function scanSource(source: { kind: string; handle: string }, profile: Pr
 async function readSource(source: { kind: string; handle: string }, profile: Profile, opts: ScanOptions): Promise<ScanResult> {
   const provider = PROVIDERS[source.kind as ProviderKind];
   if (!provider) return { jobs: [], total: 0, matched: 0, known: 0, dropped: {}, error: `Unknown source kind: ${source.kind}` };
+  const key = `${source.kind}:${source.handle.trim().toLowerCase()}`;
+  const until = streaks.get(key)?.until ?? 0;
+  if (until > Date.now()) return { jobs: [], total: 0, matched: 0, known: 0, dropped: {}, error: `Paused after ${FAIL_LIMIT} failed scans in a row, until ${new Date(until).toISOString()}` };
+  const seen = opts.seen ?? new Set<string>();
   const listed = await provider.list(source.handle, opts.keywords ?? []);
   const error = listed.error;
-  const seen = opts.seen ?? new Set<string>();
+  if (!scanSignal.getStore()?.aborted) recordOutcome(key, seen, !!error && !listed.jobs.length);
   const all = listed.jobs.map((j) => tidyJob({ ...j, url: canonicalPostingUrl(j.url) }));
   // One offer listed twice (two pages, two keywords, an earlier tier) counts once.
   const jobs = all.filter((j) => !seen.has(j.url) && !!seen.add(j.url));

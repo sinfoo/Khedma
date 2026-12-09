@@ -5,7 +5,7 @@ import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { DEFAULT_SETTINGS, type Profile } from "../types";
 import { clearScanCache, getText, retryAfterMs, scanCache } from "./http";
-import { scanSource } from "./index";
+import { clearFailStreaks, scanSource } from "./index";
 
 type Route = (url: string) => Response | Promise<Response>;
 let route: Route = () => new Response("not stubbed", { status: 599 });
@@ -18,6 +18,7 @@ globalThis.fetch = (async (input: string | URL | Request) => {
 beforeEach(() => {
   asked.length = 0;
   clearScanCache();
+  clearFailStreaks();
 });
 
 const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json" } });
@@ -212,6 +213,23 @@ test("at most three requests run at once on one host, and Stop frees a request w
   assert.match((await waiting).error ?? "", /Stopped/);
   gates.splice(0).forEach((g) => g());
   await Promise.all(busy);
+});
+
+test("a source that failed five runs in a row is paused, with its keyword tiers counted once", async () => {
+  route = () => new Response("gone", { status: 404 });
+  for (let run = 0; run < 4; run++) {
+    const seen = new Set<string>();
+    // Two keyword tiers of one run: one failure, not two.
+    await scanSource({ kind: "greenhouse", handle: "dead" }, profile, { seen });
+    await scanSource({ kind: "greenhouse", handle: "dead" }, profile, { seen });
+  }
+  assert.match((await scanSource({ kind: "greenhouse", handle: "dead" }, profile)).error ?? "", /HTTP 404/, "fifth failure still asks");
+  asked.length = 0;
+  const paused = await scanSource({ kind: "greenhouse", handle: "Dead " }, profile);
+  assert.match(paused.error ?? "", /^Paused after 5 failed scans in a row/);
+  assert.equal(asked.length, 0, "a paused board is not asked");
+  route = () => json(gh([1]));
+  assert.equal((await scanSource({ kind: "greenhouse", handle: "alive" }, profile)).total, 1, "other boards run");
 });
 
 test("detail pages are budgeted per source run, across its keyword tiers", async () => {

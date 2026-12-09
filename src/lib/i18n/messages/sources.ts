@@ -187,6 +187,7 @@ export default defineMessages({
       settings: "check this source's settings",
       interrupted: "the connection was cut",
       unreadable: "the page could not be read",
+      paused: "paused for a day after 5 failed scans in a row",
     },
     historyCols: "Listed: offers the boards showed · New: kept and added to your offers · Duplicates: already in Khedma.",
     stats: {
@@ -798,6 +799,7 @@ export default defineMessages({
       settings: "vérifiez les réglages de cette source",
       interrupted: "la connexion a été coupée",
       unreadable: "la page n'a pas pu être lue",
+      paused: "en pause pour un jour après 5 scans en échec d'affilée",
     },
     historyCols: "Listées : offres affichées par les sites · Nouvelles : gardées et ajoutées à vos offres · Doublons : déjà dans Khedma.",
     stats: {

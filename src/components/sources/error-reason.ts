@@ -5,6 +5,7 @@ export function errorReason(t: Dict, raw: string | null | undefined): string {
   const r = t.sources2.reasonsErr;
   const e = raw ?? "";
   if (/Missing env/i.test(e)) return r.key;
+  if (/^Paused after/.test(e)) return r.paused;
   if (/HTTP (401|403)\b/.test(e)) return r.blocked;
   if (/HTTP 404\b/.test(e)) return r.notFound;
   if (/HTTP 429\b/.test(e)) return r.rateLimit;
