@@ -29,6 +29,7 @@ import { profileStrength } from "@/lib/cv/completeness";
 import { wordCount } from "@/lib/cv/sectionize";
 import { SaveIndicator, useAutosave } from "./autosave";
 import { ChipInput } from "./chip-input";
+import { Combobox } from "@/components/kit/combobox";
 import { CountryPicker } from "@/components/country-picker";
 import { placesToLocations } from "@/lib/geo";
 import { CvUpload, type UploadMeta } from "./cv-upload";
@@ -685,18 +686,15 @@ export function LangsField({ value, onChange }: { value: { name: string; level: 
   const set = (i: number, patch: Partial<{ name: string; level: Cefr }>) => onChange(value.map((x, k) => (k === i ? { ...x, ...patch } : x)));
   return (
     <div id="f-langs" className="space-y-2">
-      <datalist id="lang-list">
-        {LANGUAGE_SUGGESTIONS.map((s) => (
-          <option key={s} value={s} />
-        ))}
-      </datalist>
       {value.length === 0 && <p className="text-sm text-muted">{t.profile2.chips.empty}</p>}
       {value.map((x, i) => (
         <div key={i} className="flex items-center gap-2">
           <label className="sr-only" htmlFor={`lang-${i}`}>
             {l.name}
           </label>
-          <input id={`lang-${i}`} list="lang-list" className="input flex-1" value={x.name} onChange={(e) => set(i, { name: e.target.value })} />
+          <span className="relative flex-1">
+            <Combobox id={`lang-${i}`} className="input" value={x.name} options={LANGUAGE_SUGGESTIONS} onChange={(v) => set(i, { name: v })} />
+          </span>
           <label className="sr-only" htmlFor={`lang-lv-${i}`}>
             {`${l.level} ${x.name}`}
           </label>
