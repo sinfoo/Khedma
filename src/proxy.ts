@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { HOSTED, hostedRoute } from "@/lib/hosted";
-import { SESSION_COOKIE, readSession } from "@/lib/auth";
+import { SESSION_COOKIE, SESSION_COOKIE_OPTIONS, readSession, renewSession } from "@/lib/auth";
 import { isLoopbackHost, isSameOrigin } from "@/lib/sources/http";
 
 /**
@@ -13,12 +13,19 @@ export function proxy(req: NextRequest) {
   const path = req.nextUrl.pathname;
   if (HOSTED) {
     const secret = process.env.AUTH_SECRET ?? "";
-    const signedIn = secret.length >= 32 && !!readSession(req.cookies.get(SESSION_COOKIE)?.value, Date.now(), secret);
+    const token = req.cookies.get(SESSION_COOKIE)?.value;
+    const now = Date.now();
+    const signedIn = secret.length >= 32 && !!readSession(token, now, secret);
     const route = hostedRoute(path, req.method, signedIn);
     if (route === "login") return NextResponse.redirect(new URL("/login", req.url));
     if (route === "closed") return new NextResponse("Not found", { status: 404 });
     if (path.startsWith("/api/") && !isSameOrigin(req)) return NextResponse.json({ error: "Cross-site request refused" }, { status: 403 });
-    return NextResponse.next();
+    const res = NextResponse.next();
+    // Sliding session: an active account stays signed in; the cookie is re-signed at most once a day. GET only, so it
+    // never races a server action (POST) that signs out or replaces the session cookie.
+    const fresh = signedIn && req.method === "GET" ? renewSession(token, now, secret) : null;
+    if (fresh) res.cookies.set(SESSION_COOKIE, fresh, SESSION_COOKIE_OPTIONS);
+    return res;
   }
   if (!isLoopbackHost(req.headers.get("host"))) return new NextResponse("Khedma only answers on this computer: open it at http://localhost.", { status: 403 });
   if (path.startsWith("/api/") && !path.startsWith("/api/extension/") && !isSameOrigin(req)) return NextResponse.json({ error: "Cross-site request refused" }, { status: 403 });
