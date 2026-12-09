@@ -16,7 +16,7 @@ const CASES: Record<string, [handle: string, keyword?: string]> = {
   eures: ["fr,de"],
   iamexpat: ["nl,de"],
   jobsch: ["Zurich"],
-  jobup: ["Geneve"],
+  jobup: ["", "engineer"],
   jobbank: ["Montreal"],
   karriere: ["wien"],
   jooble: ["tunisia"],

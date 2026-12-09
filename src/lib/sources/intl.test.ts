@@ -50,18 +50,20 @@ test("wantedly: project api -> offers located in Japan", () => {
   assert.match(wantedlyUrl("software engineer"), /q=software\+engineer&page=1/);
 });
 
-test("jobs.ch / jobup.ch: JSON-LD ItemList on the search page, JobPosting on the detail page", () => {
-  const jobs = parseJobcloudSearch(fx("jobsch-search.html"), "jobsch");
-  assert.equal(jobs.length, 3);
+test("jobs.ch / jobup.ch: __INIT__ state on the search page, JobPosting on the detail page", () => {
+  const jobs = parseJobcloudSearch(fx("jobsch-search.html"), "jobsch")!;
+  assert.equal(jobs.length, 2);
   const j = jobs[0];
-  assert.equal(j.title, "Senior Software Engineer (a) 80–100%");
-  assert.equal(j.company, "Swiss Casinos");
+  assert.equal(j.title, "Technical Front Arena Developer");
+  assert.equal(j.company, "Swisslinx AG");
   assert.equal(j.location, "Zürich, Switzerland");
-  assert.equal(j.posted_at, "2026-09-23");
+  assert.equal(j.posted_at, "2026-12-05");
   assert.equal(j.source, "jobsch");
-  assert.equal(j.url, "https://www.jobs.ch/en/vacancies/detail/262b1ae2-5324-467a-bbf3-7a1efa13e74a/");
-  assert.equal(j.description, "Contract: Permanent position", "listing boilerplate dropped");
-  assert.equal(parseJobcloudSearch(fx("jobsch-search.html"), "jobup")[0].source, "jobup");
+  assert.equal(j.url, "https://www.jobs.ch/en/vacancies/detail/e8145e4d-d9e9-477e-b345-cdf9f2cf73d5/");
+  assert.equal(jobs[1].description, "Salary: CHF 90000–110000 per year");
+  assert.equal(parseJobcloudSearch(fx("jobsch-search.html"), "jobup")![0].url, "https://www.jobup.ch/en/jobs/detail/e8145e4d-d9e9-477e-b345-cdf9f2cf73d5/");
+  // A page without the state script is a layout change (null), not "0 offers".
+  assert.equal(parseJobcloudSearch("<html><body>Just a moment...</body></html>", "jobsch"), null);
   const d = parseJobcloudDetail(fx("jobsch-detail.html"))!;
   assert.ok(d.description!.startsWith("Your Game"), d.description!.slice(0, 40));
   assert.ok(d.description!.includes("- You enthusiastically develop"));
