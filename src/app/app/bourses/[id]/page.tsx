@@ -10,7 +10,8 @@ import { inferCriteria } from "@/lib/bourses/criteria";
 import { daysBetween, todayYmd } from "@/lib/bourses/deadline";
 import { FEEDS } from "@/lib/bourses/feeds";
 import { evaluate } from "@/lib/bourses/rank";
-import { allBourses, findBourse, getTracking, lastCriteria } from "@/lib/bourses/store";
+import { allBourses, findBourse, getPrep, getTracking, lastCriteria } from "@/lib/bourses/store";
+import { BoursePrepPanel } from "@/components/bourses/prep";
 import { PageHeader, Progress, Section } from "@/components/kit";
 import { COVER_KEYS, MatchRing, hostText } from "@/components/bourses/bourse-card";
 import { Tracker } from "@/components/bourses/tracker";
@@ -243,7 +244,18 @@ export default async function BoursePage({ params }: Props) {
           <Section id="suivi" title={m.track.title} i={1}>
             <Tracker id={b.id} tracking={tracking} docs={docs} />
           </Section>
-          <Section id="tools" title={d.tools} i={2}>
+          <Section id="prep" title={m.more.prep} i={2}>
+            <BoursePrepPanel id={b.id} initial={getPrep(b.id)} tests={b.languageTests ?? []} hasDeadline={!!date && status !== "closed"} />
+          </Section>
+          <Section id="outline" title={m.more.outline.title} i={3}>
+            <p className="text-sm text-muted">{m.more.outline.lead}</p>
+            <ol className="mt-3 grid list-decimal gap-2 pl-5 text-sm text-ink-2">
+              {m.more.outline.parts.map((part) => (
+                <li key={part}>{fmt(part, { name: b.name, provider: b.provider, country: hostText(t, b.hostCountries, locale, 3) })}</li>
+              ))}
+            </ol>
+          </Section>
+          <Section id="tools" title={d.tools} i={4}>
             <ul className="grid gap-3 text-sm">
               {[
                 { href: "/app/profile/cv", Icon: FileText, label: d.cv, hint: d.cvHint },

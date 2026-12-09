@@ -10,6 +10,7 @@ import { todayYmd } from "./deadline";
 import { FEEDS, type Feed } from "./feeds";
 import { TRACK_STATUSES, fromProgram, isCallId, type Bourse, type TrackStatus, type Tracking } from "./model";
 import { PROGRAMS } from "./programs";
+import { cleanPrep, type BoursePrep } from "./prep";
 
 type Row = Record<string, unknown>;
 
@@ -354,3 +355,23 @@ export const lastCriteria = (): Criteria | null => {
   return raw ? cleanCriteria(raw) : null;
 };
 export const rememberCriteria = (c: Criteria): void => kvSet(CRITERIA_KEY, c);
+
+// ---------- preparing a file: referees and language tests (kv, one record per scholarship) ----------
+const prepKey = (item: string) => `bourses:prep:${item}`;
+export const getPrep = (item: string): BoursePrep => cleanPrep(kvGet<unknown>(prepKey(item), null));
+export const setPrep = (item: string, p: BoursePrep): void => kvSet(prepKey(item), p);
+
+// ---------- new calls of followed programmes ----------
+const ALERTS_KEY = "bourses:alerts:seen";
+/** Open calls linked to a programme the student follows, first seen after they started following it and after the last dismissal. */
+export function newCallAlerts(today = todayYmd()): { program: Bourse; call: Bourse }[] {
+  const seen = kvGet<string>(ALERTS_KEY, "");
+  const followed = new Map(listTracking().filter((x) => !isCallId(x.item)).map((x) => [x.item, x.created_at]));
+  if (!followed.size) return [];
+  const { programs, calls } = allBourses(today);
+  return calls
+    .filter((c) => !c.closed && !!c.programId && followed.has(c.programId) && (c.firstSeen ?? "") > followed.get(c.programId)! && (c.firstSeen ?? "") > seen)
+    .map((call) => ({ program: programs.find((p) => p.id === call.programId), call }))
+    .filter((x): x is { program: Bourse; call: Bourse } => !!x.program);
+}
+export const dismissCallAlerts = (now = new Date().toISOString()): void => kvSet(ALERTS_KEY, now);
