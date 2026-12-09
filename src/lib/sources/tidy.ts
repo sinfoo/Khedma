@@ -28,13 +28,9 @@ export function normalizePlace(location: string): string {
   const parts = location.split(/\s*[,;·|/]\s*|\s+[-–]\s+/).map((p) => p.trim()).filter(Boolean);
   if (!parts.length) return location;
   const cities: string[] = [];
-  let country = false;
   for (const p of parts) {
     const k = key(p);
-    if (k === "tn" || TN.aliases.includes(k)) {
-      country = true;
-      continue;
-    }
+    if (k === "tn" || TN.aliases.includes(k)) continue;
     const city = k.replace(/^(grand|gouvernorat de|gouvernorat|governorate of|wilaya de)\s+/, "").replace(/\s+(governorate|gouvernorat)$/, "");
     if (!TN.cities.includes(city)) return location;
     const name = CITY_NAMES.get(city) ?? title(city);
