@@ -5,8 +5,8 @@ export type CvIssue = "birth_date" | "marital_status" | "too_long" | "language";
 
 // Roughly one page of CV text for the US, two elsewhere.
 const MAX_WORDS: Record<string, number> = { US: 600, CA: 900, GB: 900 };
-const NO_PERSONAL = new Set(["US", "CA", "GB", "IE", "NL"]);
-const FRENCH = new Set(["FR", "BE", "LU"]);
+export const NO_PERSONAL = new Set(["US", "CA", "GB", "IE", "NL"]);
+export const FRENCH = new Set(["FR", "BE", "LU"]);
 
 const BIRTH = /\b(n[ée]e? le|date de naissance|birth ?date|date of birth|born( on)?|geburtsdatum|geboren am)\b|\b\d{1,2}\s*ans\b|\bage\s*:\s*\d{2}\b/i;
 const MARITAL = /\b(c[ée]libataire|mari[ée]e?|pacs[ée]e?|single|married|ledig|verheiratet|situation familiale|marital status|familienstand)\b/i;
