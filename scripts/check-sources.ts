@@ -1,4 +1,4 @@
-// Live health check of every scan provider: `npm run check:sources [kind…]`. Uses the network, so it stays out of
+// Live health check of every scan provider: `npm run check:sources [kind…] [--strict]`. Uses the network, so it stays out of
 // `npm test`. Keyed boards read their keys from .env.local through providerKey and say "no key" without one;
 // keys are never printed and only go to the provider's own API.
 import { existsSync } from "node:fs";
@@ -65,7 +65,8 @@ async function main() {
   const { DEFAULT_SETTINGS } = await import("../src/lib/types");
   const profile = { id: 1 as const, name: "", email: "", headline: "", cv_md: "", skills: [], target_roles: [], target_locations: [], target_types: [], languages: [], settings: DEFAULT_SETTINGS };
 
-  const only = process.argv.slice(2);
+  const strict = process.argv.includes("--strict");
+  const only = process.argv.slice(2).filter((a) => !a.startsWith("--"));
   const kinds = PROVIDER_KINDS.filter((k) => !only.length || only.includes(k));
   const rows = await mapLimit([...kinds], 3, async (kind) => {
     const needs = CATALOG.find((c) => c.kind === kind)?.needsEnv ?? [];
@@ -89,7 +90,8 @@ async function main() {
   const bad = rows.filter((r) => !r.kept && r.error !== "no key");
   console.log(`\n${rows.length - bad.length}/${rows.length} ok or keyless; failing: ${bad.map((r) => r.kind).join(", ") || "none"}`);
   // Leave nothing behind: fetches still in flight past the timeout would keep the process alive.
-  process.exit(0);
+  // --strict (the daily CI run) fails when a keyless board lists nothing, so the run shows up red.
+  process.exit(strict && bad.length ? 1 : 0);
 }
 
 main();
