@@ -32,3 +32,19 @@ test("the extension endpoint and anything unknown stay closed, even signed in", 
   for (const p of ["/api/extension/fill", "/khedma-clipper.js", "/apple", "/application", "/apix", "/aboutx", "/icon1", "/icon1/x", "/admin", "/soon"])
     for (const s of [false, true]) assert.equal(hostedRoute(p, "GET", s), "closed", `${p} ${s}`);
 });
+
+test("every page and route in the app is reachable online as intended, none left closed by accident", async () => {
+  const { readdirSync, statSync } = await import("node:fs");
+  const path = await import("node:path");
+  const APP = path.join(import.meta.dirname, "..", "app");
+  const walk = (dir: string): string[] => readdirSync(dir).flatMap((f) => (statSync(path.join(dir, f)).isDirectory() ? walk(path.join(dir, f)) : [path.join(dir, f)]));
+  // A file path becomes its URL: route groups dropped, [param] filled, page/route file names removed.
+  const urls = walk(APP)
+    .filter((f) => ["page.tsx", "route.ts"].includes(path.basename(f)))
+    .map((f) => "/" + path.relative(APP, path.dirname(f)).split(path.sep).filter((s) => s && !/^\(.*\)$/.test(s)).map((s) => s.replace(/^\[\.*(\w+)\]$/, "1")).join("/"))
+    .map((u) => (u === "/" ? u : u.replace(/\/$/, "")));
+  assert.ok(urls.length > 20, "found no pages: fix the walk");
+  // Local-only on purpose: the browser extension authenticates with a per-install token.
+  const localOnly = (u: string) => u.startsWith("/api/extension");
+  for (const u of urls) if (!localOnly(u)) assert.equal(hostedRoute(u, "GET", true), "pass", `${u} is closed online even when signed in`);
+});
