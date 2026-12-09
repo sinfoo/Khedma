@@ -12,6 +12,7 @@ import { fmt } from "@/lib/i18n/dict";
 import { CATALOG } from "@/lib/sources/catalog";
 import { loadSuggestedSources, removeSource, setAutoScan, updateSourceSettings } from "@/app/actions/sources";
 import type { ScanRun, SourceRow } from "@/lib/repo/sources";
+import type { SourceHealth } from "@/lib/sources/health";
 import { errorReason } from "./error-reason";
 
 const HOURS = [1, 3, 6, 12, 24];
@@ -46,7 +47,7 @@ export function ago(iso: string | null, locale: string, never: string): string {
 }
 
 /** "Your sources": calm, secondary. Two columns, one switch per source, auto-scan in the header. */
-export function SourcesList({ sources, auto, yields }: { sources: SourceRow[]; auto: { enabled: boolean; hours: number }; yields: Yields }) {
+export function SourcesList({ sources, auto, yields, health }: { sources: SourceRow[]; auto: { enabled: boolean; hours: number }; yields: Yields; health: Record<number, SourceHealth> }) {
   const { t, locale } = useT();
   const s2 = t.sources2;
   const m = s2.scan2;
@@ -103,6 +104,7 @@ export function SourcesList({ sources, auto, yields }: { sources: SourceRow[]; a
             const option = entry?.handle.type === "select" ? entry.handle.options.find((o) => o.value === s.handle) : undefined;
             const handleText = entry?.handle.type === "select" ? (s.handle ? option?.label ?? s.handle : s2.allOffers) : s.handle;
             const state = !s.enabled ? "paused" : s.last_error ? "error" : "idle";
+            const h = health[s.id];
             const color = state === "error" ? "var(--danger)" : state === "paused" ? "var(--muted)" : "var(--success)";
             return (
               <li key={s.id} className="flex min-w-0 items-center gap-3 border-b border-line px-[18px] py-3 md:[&:nth-child(odd)]:border-r" style={{ opacity: s.enabled ? 1 : 0.6 }}>
@@ -116,7 +118,14 @@ export function SourcesList({ sources, auto, yields }: { sources: SourceRow[]; a
                   <p className="truncate text-[0.75rem] text-muted" suppressHydrationWarning>
                     {entry?.name ?? s.kind}
                     {handleText ? ` · ${handleText}` : ""} · {s.last_scan ? fmt(s2.lastScanAgo, { when: ago(s.last_scan, locale, s2.stats.never) }) : s2.neverScanned}
-                    {state === "error" && <span className="text-danger"> · {errorReason(t, s.last_error)}</span>}
+                    {state === "idle" && s.last_scan && ` · ${fmt(s2.listedCount, { n: s.last_total })}`}
+                    {state === "error" && (
+                      <span className="text-danger">
+                        {" · "}
+                        {errorReason(t, s.last_error)}
+                        {h?.lastOk ? ` · ${fmt(s2.lastWorked, { when: ago(h.lastOk, locale, s2.stats.never) })}` : h && h.streak > 1 ? ` · ${fmt(s2.failedInRow, { n: h.streak })}` : ""}
+                      </span>
+                    )}
                   </p>
                   <YieldNote y={yields[s.id]} />
                 </div>
