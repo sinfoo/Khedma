@@ -23,6 +23,7 @@ export default async function BuildPage() {
   const p = getProfile();
   const x = getProfileExtra();
   const country = x.places.countries.find((c) => c !== "REMOTE") ?? "TN";
+  const mainStyle = getVersions()[0].style;
   // First visit: start from what the profile already knows, so only the missing answers are asked.
   const initial: BuilderState = saved
     ? normalizeBuilder(saved)
@@ -31,14 +32,14 @@ export default async function BuildPage() {
         identity: { name: p.name, title: p.headline, email: p.email, phone: x.phone, city: x.city, ...x.links },
         skills: p.skills,
         langs: x.langs,
-        template: getVersions()[0].style.template,
+        template: mainStyle.template,
       });
   const src = getCvSource();
   const profileMd = !src.text.trim() ? "" : src.format === "markdown" ? src.text : sectionizeToMarkdown(src.text);
   return (
     <>
       <PageHeader title={b.title} lead={b.lead} back={{ href: "/app/profile", label: b.back }} />
-      <CvBuilder initial={initial} profileMd={profileMd} ai={(await aiStatus()).online} fonts={docFontVars} paper={paperFor(x.places.countries)} />
+      <CvBuilder initial={initial} saved={mainStyle} profileMd={profileMd} ai={(await aiStatus()).online} fonts={docFontVars} paper={paperFor(x.places.countries)} />
     </>
   );
 }

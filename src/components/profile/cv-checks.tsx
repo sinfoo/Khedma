@@ -16,14 +16,14 @@ import type { Locale } from "@/lib/types";
 
 const h2 = { fontFamily: "var(--font-sans)", letterSpacing: 0 } as const;
 
-/** ATS score with each failing rule opening its fix. `onFix` applies the fixes the studio can do itself. */
-export function AtsScore({ ats, locale, paper, onFix }: { ats: AtsReport; locale: Locale; paper: "a4" | "letter"; onFix: (what: "ats" | "font") => void }) {
+/** ATS score with each failing rule opening its fix. `onFix` holds the fixes the page can apply itself; `inBuilder` drops the link to the builder. */
+export function AtsScore({ ats, locale, paper, onFix, inBuilder = false }: { ats: AtsReport; locale: Locale; paper: "a4" | "letter"; onFix: Partial<Record<"ats" | "font", () => void>>; inBuilder?: boolean }) {
   const { t } = useT();
   const s = t.profile2.studio.ats;
   const action = (id: string) =>
-    id === "layout" || id === "images" ? <button type="button" className="btn btn-secondary btn-sm mt-1.5" onClick={() => onFix("ats")}>{s.useAts}</button>
-    : id === "fonts" ? <button type="button" className="btn btn-secondary btn-sm mt-1.5" onClick={() => onFix("font")}>{s.useCarlito}</button>
-    : id === "sections" || id === "text" ? <Link href="/app/profile/build" className="btn btn-secondary btn-sm mt-1.5">{s.openBuilder}</Link>
+    (id === "layout" || id === "images") && onFix.ats ? <button type="button" className="btn btn-secondary btn-sm mt-1.5" onClick={onFix.ats}>{s.useAts}</button>
+    : id === "fonts" && onFix.font ? <button type="button" className="btn btn-secondary btn-sm mt-1.5" onClick={onFix.font}>{s.useCarlito}</button>
+    : (id === "sections" || id === "text") && !inBuilder ? <Link href="/app/profile/build" className="btn btn-secondary btn-sm mt-1.5">{s.openBuilder}</Link>
     : id === "contact" ? <Link href="/app/profile" className="btn btn-secondary btn-sm mt-1.5">{s.editProfile}</Link>
     : null;
   return (

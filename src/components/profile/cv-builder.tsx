@@ -9,7 +9,7 @@ import { useToast } from "@/components/kit/toast";
 import { Progress } from "@/components/kit";
 import { COUNTRIES } from "@/lib/geo";
 import { atsVerify } from "@/lib/cv/ats-check";
-import { DEFAULT_DOC_STYLE, DOC_TEMPLATES, docFontFamily, type DocStyle } from "@/lib/cv/doc-style";
+import { DOC_TEMPLATES, docFontFamily, type DocStyle } from "@/lib/cv/doc-style";
 import type { Paper } from "@/lib/cv/export";
 import {
   BUILDER_STEPS, FIELDS, GOAL_KINDS, GROUP_LABELS, answersText, buildCvMarkdown, conventionFor, firstMissing, fromMarkdown, mergeImport,
@@ -150,7 +150,7 @@ function StoryCard({ p, i, kind, onChange, onRemove, lang, ai, m, ex }: {
   );
 }
 
-export function CvBuilder({ initial, profileMd, ai, fonts, paper }: { initial: BuilderState; profileMd: string; ai: boolean; fonts: string; paper: Paper }) {
+export function CvBuilder({ initial, saved, profileMd, ai, fonts, paper }: { initial: BuilderState; saved: DocStyle; profileMd: string; ai: boolean; fonts: string; paper: Paper }) {
   const { t, locale } = useT();
   const m = t.profile2.builder;
   const studio = t.profile2.studio;
@@ -168,7 +168,7 @@ export function CvBuilder({ initial, profileMd, ai, fonts, paper }: { initial: B
   const conv = conventionFor(b.goal.country);
   const ex = m.examples[b.goal.field || "other"];
   const md = useMemo(() => buildCvMarkdown(b), [b]);
-  const style: DocStyle = { ...DEFAULT_DOC_STYLE, template: b.template };
+  const style: DocStyle = { ...saved, template: b.template };
   const facts = useFacts(answersText(b), key === "review" ? md : "");
 
   const set = (next: BuilderState) => {
@@ -385,7 +385,7 @@ export function CvBuilder({ initial, profileMd, ai, fonts, paper }: { initial: B
       }
       case "skills": {
         const found = suggestSkills(b).filter((x) => !b.skills.some((y) => y.toLowerCase() === x.toLowerCase()));
-        const groups = Object.entries(Object.groupBy(b.skills, skillGroup));
+        const groups = Object.entries(b.skills.reduce<Record<string, string[]>>((acc, x) => ((acc[skillGroup(x)] ??= []).push(x), acc), {}));
         return (
           <div className="space-y-4">
             <p className="text-sm text-ink-2">{m.skills.intro}</p>
@@ -499,7 +499,7 @@ export function CvBuilder({ initial, profileMd, ai, fonts, paper }: { initial: B
             </ul>
             <FactGate findings={facts} />
             <div className="grid gap-4 lg:grid-cols-2">
-              <AtsScore ats={ats} locale={lang} paper={paper} onFix={(w) => w === "ats" && patch({ template: "ats" })} />
+              <AtsScore ats={ats} locale={lang} paper={paper} onFix={{ ats: () => patch({ template: "ats" }) }} inBuilder />
               <ContentChecks md={md} country={b.goal.country} />
             </div>
             <div className="flex flex-wrap gap-2">

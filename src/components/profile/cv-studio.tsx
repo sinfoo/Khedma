@@ -383,7 +383,7 @@ export function CvStudio({
 
         {/* Checks */}
         <aside className={`space-y-4 no-print ${pane("checks")}`}>
-          <AtsScore ats={ats} locale={locale} paper={paper} onFix={(what) => style(what === "ats" ? { template: "ats" } : { font: "carlito" })} />
+          <AtsScore ats={ats} locale={locale} paper={paper} onFix={{ ats: () => style({ template: "ats" }), font: () => style({ font: "carlito" }) }} />
 
           <section className="card p-4" aria-labelledby="offer-h">
             <h2 id="offer-h" className="text-sm font-semibold" style={{ fontFamily: "var(--font-sans)", letterSpacing: 0 }}>{s.offer.title}</h2>
