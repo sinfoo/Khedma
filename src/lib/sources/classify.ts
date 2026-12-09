@@ -28,8 +28,9 @@ const INTERN_TITLE = new RegExp(INTERN_WORDS);
 export function guessType(title: string, description = ""): JobType {
   const t = fold(title);
   const all = `${t} ${fold(description).replace(NOT_CONTRACT, " ")}`;
-  // Bare "fin d'études" only counts in the title: descriptions often say it in passing.
-  const pfe = /\bpfe\b|projet de fin d'?etudes?|final year project|graduation project/;
+  // Bare "fin d'études" only counts in the title: descriptions often say it in passing. A bare "mémoire" is also RAM:
+  // only "mémoire de fin d'études" or a master's "mémoire" counts.
+  const pfe = /\bpfe\b|projet de fin d'?etudes?|final year project|graduation project|memoire de (fin d'?etudes|master)|memoire (de |en )?master/;
   if (pfe.test(t) || /fin d'?etudes?/.test(t)) return "pfe";
   if (/\balternan|apprenti|apprenticeship|work-?study/.test(t)) return "alternance";
   // werkstudent / praktikum / working student / co-op: freehire's internship vocabulary.
@@ -141,13 +142,73 @@ export function matchesProfile(job: NewJob, profile: Profile): boolean {
 }
 
 /**
+ * Every board's own contract / type label -> Khedma type, in one table (first row that matches wins). Labels are
+ * folded first (lowercase, no accents). "Trainee" and graduate programmes are first jobs, not internships.
+ */
+export const TYPE_LABELS: [RegExp, JobType][] = [
+  [/\bpfe\b|fin d'?etudes?|final[- ]year|graduation project|\bmemoire\b|\bthesis\b|masterarbeit|bachelorarbeit|abschlussarbeit|\btfe\b|\btfg\b/, "pfe"],
+  [/alternan|apprenti|work-?study|\bdual|ausbildung|contrat pro/, "alternance"],
+  [/\bstage|stagiaire|\bintern|praktik|werkstudent|working student|\bco-?op\b|estagi|practicas|becari|tirocini|\bplacement\b|summer job|vacation work/, "stage"],
+  [/freelance|independant|\bcontractor\b|self-employed|portage/, "freelance"],
+  [/\bcdi\b|\bcdd\b|\bsivp\b|\bcivp\b|karama|full[- ]?time|part[- ]?time|permanent|temporary|fixed[- ]term|festanstellung|vollzeit|teilzeit|befristet|trainee|graduate|\bemploi\b|\bjob\b|employee|interim/, "emploi"],
+];
+
+/** A board's type label ("Praktikum", "CDI", "Stage/PFE" part...) as a Khedma type; null when the table has no row for it. */
+export function typeFromLabel(label: string): JobType | null {
+  const l = fold(label);
+  return TYPE_LABELS.find(([re]) => re.test(l))?.[1] ?? null;
+}
+
+/**
  * Boards list several contracts per offer ("CDI, SIVP, Stage/PFE"). Only let the
- * contract drive the type when every listed contract is an internship kind.
+ * contract drive the type when every listed contract is an internship kind; a single label the title words do not
+ * cover ("Abschlussarbeit", "Freelance") decides when the title reads as a plain job.
  */
 export function guessTypeWithContract(title: string, contract: string, description = ""): JobType {
-  const parts = fold(contract).split(/[,&|/]+|\bet\b/).map((p) => p.trim()).filter(Boolean);
-  const internOnly = parts.length > 0 && parts.every((p) => /\b(stage|stagiaire|pfe|intern|internship|alternance)\b/.test(p));
-  return guessType(internOnly ? `${title} ${contract}` : title, description);
+  const kinds = [...new Set(fold(contract).split(/[,&|/]+|\bet\b/).map((p) => p.trim()).filter(Boolean).map(typeFromLabel))];
+  const internOnly = kinds.length > 0 && kinds.every((k) => k === "stage" || k === "pfe" || k === "alternance");
+  const t = guessType(internOnly ? `${title} ${contract}` : title, description);
+  return t === "emploi" && kinds.length === 1 && kinds[0] && kinds[0] !== "emploi" ? kinds[0] : t;
+}
+
+// ---------- read-time traits of a posting (contract chips, language, work mode) ----------
+export const CONTRACTS = ["CDI", "CDD", "SIVP", "Karama"] as const;
+export type Contract = (typeof CONTRACTS)[number];
+const CONTRACT_RE: Record<Contract, RegExp> = { CDI: /\bcdi\b/, CDD: /\bcdd\b/, SIVP: /\bsivp\b|\bcivp\b|initiation a la vie professionnelle/, Karama: /\bkarama\b/ };
+
+export const OFFER_LANGS = ["fr", "en", "ar", "de"] as const;
+export type OfferLang = (typeof OFFER_LANGS)[number];
+const STOP: Record<Exclude<OfferLang, "ar">, RegExp> = {
+  fr: /\b(les|des|une|pour|avec|vous|nous|dans|est|sur|du|au|et)\b/g,
+  en: /\b(the|and|with|for|you|will|our|are|this|we|of|to)\b/g,
+  de: /\b(und|fur|mit|wir|sie|nicht|werden|bei|eine|oder|auch|sind|ihre|unsere)\b/g,
+};
+
+export type WorkMode = "remote" | "hybrid" | "onsite";
+const ONSITE = /\b(on[- ]?site|onsite|sur site|en presentiel|presentiel|in[- ]office|in office|vor ort)\b/;
+
+export interface OfferTraits {
+  contracts: Contract[];
+  /** Main language of the posting; null when the text is too short to tell. */
+  lang: OfferLang | null;
+  /** What the posting says about the place of work; null when it says nothing. */
+  mode: WorkMode | null;
+}
+
+/** Contracts (Tunisian ones included), language and work mode, read from the title and text. Pure, client-safe. */
+export function offerTraits(title: string, description = "", remote = false): OfferTraits {
+  const text = `${title}\n${description.slice(0, 4000)}`;
+  const f = fold(text);
+  const contracts = CONTRACTS.filter((c) => CONTRACT_RE[c].test(f));
+  let lang: OfferLang | null = null;
+  const arabic = (text.match(/[\u0600-\u06FF]/g) ?? []).length;
+  if (arabic >= 20 && arabic * 2 > text.replace(/\s/g, "").length) lang = "ar";
+  else {
+    const counts = (Object.keys(STOP) as (keyof typeof STOP)[]).map((k) => [k, (f.match(STOP[k]) ?? []).length] as const).sort((a, b) => b[1] - a[1]);
+    if (counts[0][1] >= 3 && counts[0][1] > counts[1][1]) lang = counts[0][0];
+  }
+  const mode: WorkMode | null = /\bhybrid|\bhybride/.test(f) && !FULL_REMOTE.test(text) ? "hybrid" : remote || guessRemote(text) ? "remote" : ONSITE.test(f) ? "onsite" : null;
+  return { contracts, lang, mode };
 }
 
 // Keyword search uses a lighter fold than `fold`: "développeur" must not match "développement".

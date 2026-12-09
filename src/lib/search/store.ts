@@ -45,6 +45,19 @@ export function postingCounts(): Map<string, number> {
   return new Map([...urls].map(([k, v]) => [k, v.size]));
 }
 
+/** Distinct sites (hosts) that listed each role (dedupeKey): "also on 3 sites". */
+export function postingSites(): Map<string, number> {
+  ensureSearchSchema();
+  const hosts = new Map<string, Set<string>>();
+  const add = (key: string, url: string) => {
+    const h = /^https?:\/\/(?:www\.)?([^/?#]+)/i.exec(url)?.[1]?.toLowerCase();
+    if (h) hosts.set(key, (hosts.get(key) ?? new Set()).add(h));
+  };
+  for (const r of db().prepare("SELECT key, url FROM job_sightings").all() as Row[]) add(r.key as string, r.url as string);
+  for (const r of db().prepare("SELECT company, title, url FROM jobs").all() as Row[]) add(dedupeKey(r.company as string, r.title as string), r.url as string);
+  return new Map([...hosts].map(([k, v]) => [k, v.size]));
+}
+
 export function setRelevance(jobId: number, score: number, why: string[]): void {
   ensureSearchSchema();
   db().prepare("UPDATE jobs SET relevance = ?, match_why = ? WHERE id = ?").run(Math.max(0, Math.min(100, Math.round(score))), JSON.stringify(why.slice(0, 12)), jobId);

@@ -8,7 +8,7 @@ import { tokenize } from "../recommend/similarity";
 import { CATALOG } from "../sources/catalog";
 import { COMPANY_KINDS } from "./plan";
 import { INTERN_WORDS } from "../sources/classify";
-import type { SearchPrefs } from "./prefs";
+import { expandSynonyms, type SearchPrefs } from "./prefs";
 
 export interface Decision {
   keep: boolean;
@@ -142,7 +142,7 @@ export const YEARS_BODY = new RegExp(
   String.raw`\b(minimum|min\.?|at least|au moins|plus de|more than|over)\s+(de\s+)?([3-9]|1\d)\s*\+?\s*(ans|years?)\b(?=[^.\n]{0,30}\b(experience|exp)\b)` +
     String.raw`|${NOT_RANGE_END}\b([3-9]|1\d)\s*\+?\s*(ans|years?)\s*(minimum|d'?experience|of experience|experience|exp\b)`,
 );
-export const JUNIOR = /\b(junior|debutant|debutante|graduate|entry[- ]level|jeune diplome|fresh grad|new grad)\b/;
+export const JUNIOR = /\b(junior|debutant|debutante|graduate|entry[- ]level|jeune diplome|fresh grad|new grad|trainee|traineeship)\b/;
 
 // ---------- location tiers ----------
 export interface LocationRules {
@@ -217,7 +217,7 @@ export interface FilterOptions {
   extraNegatives?: string[];
   includeSenior?: boolean;
   /** Work preferences: levels widen/narrow the type gate, blacklists and freshness drop offers. */
-  prefs?: Pick<SearchPrefs, "levels" | "hoursOld" | "titleBlacklist" | "companyBlacklist" | "locationReject" | "includeSenior">;
+  prefs?: Pick<SearchPrefs, "levels" | "hoursOld" | "titleBlacklist" | "companyBlacklist" | "locationReject" | "includeSenior"> & Partial<Pick<SearchPrefs, "synonyms">>;
   now?: number;
 }
 
@@ -232,7 +232,8 @@ const INTERN_TYPES: JobType[] = ["stage", "pfe", "alternance"];
 export function buildFilter(o: FilterOptions): JobFilter {
   const prefs = o.prefs;
   const includeSenior = o.includeSenior || prefs?.includeSenior || false;
-  const positives = compilePositives([...o.keywords, ...o.profile.target_roles]);
+  // ponytail: synonyms widen the title filter only; boards are still queried with the typed words (tiers.ts gets no prefs).
+  const positives = compilePositives(expandSynonyms([...o.keywords, ...o.profile.target_roles], prefs?.synonyms ?? []));
   const technical = positives.some((p) => p.tokens.some((t) => TECH_TOKENS.has(t)));
   const wantsArchitect = positives.some((p) => p.tokens.includes("architect") || /architect/i.test(p.raw));
   const senior = includeSenior ? [] : SENIOR_NEGATIVES.filter((k) => wantsArchitect ? !k.includes("architect") : true);

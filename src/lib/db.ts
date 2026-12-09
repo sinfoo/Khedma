@@ -663,3 +663,75 @@ export function stats() {
     avgScore: (d.prepare("SELECT AVG(global) AS n FROM evaluations").get() as Row).n as number | null,
   };
 }
+
+// ---------- offers list extras: text for read-time traits, feedback marks, notes ----------
+/** Per offer of one bucket: the start of its text and its latest evaluation's dimensions. */
+export function offerExtras(archived: boolean): { id: number; text: string; dims: Pick<Evaluation, "match" | "target" | "growth" | "culture" | "red_flags"> | null }[] {
+  const rows = db()
+    .prepare(
+      `SELECT j.id, substr(j.description, 1, 4000) AS text, e.match, e.target, e.growth, e.culture, e.red_flags FROM jobs j
+       LEFT JOIN (SELECT job_id, MAX(id) AS id FROM evaluations GROUP BY job_id) m ON m.job_id = j.id LEFT JOIN evaluations e ON e.id = m.id
+       WHERE j.archived = ?`,
+    )
+    .all(archived ? 1 : 0) as Row[];
+  return rows.map((r) => ({
+    id: r.id as number,
+    text: (r.text as string) ?? "",
+    dims: r.match === null || r.match === undefined ? null : { match: r.match as number, target: r.target as number, growth: r.growth as number, culture: r.culture as number, red_flags: r.red_flags as number },
+  }));
+}
+
+/** "More / less like this", hides and reports. Title and company are copied so the mark outlives a deleted offer. */
+function ensureOfferFeedback() {
+  migrate(
+    "offers:001-feedback",
+    `CREATE TABLE IF NOT EXISTS offer_feedback (
+       job_id INTEGER PRIMARY KEY,
+       vote REAL NOT NULL,
+       reason TEXT NOT NULL DEFAULT '',
+       title TEXT NOT NULL DEFAULT '',
+       company TEXT NOT NULL DEFAULT '',
+       created_at TEXT NOT NULL DEFAULT (datetime('now'))
+     );`,
+  );
+}
+
+/** Set (or clear, with null) the mark on offers. A stronger mark is never replaced by a weaker hide. */
+export function setOfferFeedback(ids: number[], vote: number | null, reason = ""): void {
+  ensureOfferFeedback();
+  const d = db();
+  const del = d.prepare("DELETE FROM offer_feedback WHERE job_id = ?");
+  const put = d.prepare(
+    `INSERT INTO offer_feedback (job_id, vote, reason, title, company) SELECT id, ?, ?, title, company FROM jobs WHERE id = ?
+     ON CONFLICT(job_id) DO UPDATE SET vote = excluded.vote, reason = excluded.reason, created_at = datetime('now')
+     WHERE abs(excluded.vote) >= abs(offer_feedback.vote) OR excluded.reason <> 'hide'`,
+  );
+  for (const id of ids) {
+    if (vote === null) del.run(id);
+    else put.run(vote, reason.slice(0, 40), id);
+  }
+}
+
+export function listOfferFeedback(): { job_id: number; vote: number; reason: string; title: string; company: string }[] {
+  ensureOfferFeedback();
+  return (db().prepare("SELECT job_id, vote, reason, title, company FROM offer_feedback ORDER BY created_at DESC LIMIT 500").all() as Row[]).map((r) => ({
+    job_id: r.job_id as number,
+    vote: r.vote as number,
+    reason: r.reason as string,
+    title: r.title as string,
+    company: r.company as string,
+  }));
+}
+
+/** A private note on an offer, kept on the job row so deleting with undo brings it back. */
+function ensureOfferNotes() {
+  migrate("offers:002-note", "ALTER TABLE jobs ADD COLUMN note TEXT NOT NULL DEFAULT '';");
+}
+export function getOfferNote(id: number): string {
+  ensureOfferNotes();
+  return ((db().prepare("SELECT note FROM jobs WHERE id = ?").get(id) as Row | undefined)?.note as string) ?? "";
+}
+export function setOfferNote(id: number, note: string): void {
+  ensureOfferNotes();
+  db().prepare("UPDATE jobs SET note = ? WHERE id = ?").run(note.slice(0, 4000), id);
+}

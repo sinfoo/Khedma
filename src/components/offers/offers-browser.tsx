@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useOptimistic, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { AlarmClock, Archive, ArchiveRestore, Copy, ExternalLink, FileText, Loader2, MapPin, MoreHorizontal, Sparkles, Star, Trash2, Wifi, X, Bookmark, Send } from "lucide-react";
+import { AlarmClock, Archive, ArchiveRestore, BadgeCheck, Copy, ExternalLink, FileText, Globe2, Loader2, MapPin, MoreHorizontal, Sparkles, Star, ThumbsDown, ThumbsUp, Trash2, Wifi, X, Bookmark, Send } from "lucide-react";
 import { useT } from "@/lib/i18n/client";
 import { fmt, sourceName } from "@/lib/i18n/dict";
 import { useToast } from "@/components/kit/toast";
@@ -12,10 +12,11 @@ import { Menu, MenuItem } from "@/components/kit/menu";
 import { CompanyAvatar, Progress } from "@/components/kit";
 import { PostingLink } from "@/components/posting-link";
 import { ScoreRing, StateChip, VerdictChip, daysUntil, fmtDate, scoreColor, scoreLabel } from "@/components/ui";
-import type { AppState } from "@/lib/types";
+import { JOB_TYPES, type AppState } from "@/lib/types";
 import type { SavedView } from "@/lib/repo/offers";
 import { BEST_BATCH, applyFilters, facetCounts, filtersToQuery, parseFilters, placeOf, postedDay, type OfferFilters, type OfferRow } from "@/lib/offers-filter";
 import { applyTo, archiveOffers, deleteOffers, evaluateOffer, starOffers, tailorCvFor, trackOffers, undoDelete } from "@/app/actions/jobs";
+import { markOffers, noteHidden } from "@/app/app/jobs/actions";
 import { CLEAR_FILTERS, OffersToolbar, countActive } from "./offers-toolbar";
 import { EvergreenChip } from "./evergreen-chip";
 
@@ -196,12 +197,33 @@ export function OffersBrowser({
   const archive = (ids: number[], merged = false) => {
     const to = !filters.archived;
     run({ ids, remove: true }, async () => {
+      // Hiding by hand is a weak "less like this": similar offers rank a little lower next time.
+      if (to && !merged) void noteHidden(ids).catch(() => {});
       const n = await archiveOffers(ids, to);
       setSelected(new Set());
       toast.success(fmt(merged ? o.toastMerged : to ? o.toastArchived : o.toastRestored, { n }), undefined, {
         label: o.undo,
-        onClick: () => startAction(async () => void (await archiveOffers(ids, !to))),
+        onClick: () =>
+          startAction(async () => {
+            // An undone hide is not a "less like this".
+            if (to && !merged) void markOffers(ids, null).catch(() => {});
+            await archiveOffers(ids, !to);
+          }),
       });
+    });
+  };
+
+  // "More like this" ranks similar offers higher; "less like this" also hides the offer. Same choice again clears it.
+  const vote = (r: OfferRow, v: 1 | -1) => {
+    const next = r.vote === v ? null : v;
+    if (next === -1 && !filters.archived) {
+      void markOffers([r.id], -1).catch(() => {});
+      archive([r.id]);
+      return;
+    }
+    run({ ids: [r.id], patch: { vote: next } }, async () => {
+      await markOffers([r.id], next);
+      if (next) toast.success(next > 0 ? o.x.moreToast : o.x.lessToast);
     });
   };
 
@@ -219,6 +241,16 @@ export function OffersBrowser({
   };
 
   const [applying, setApplying] = useState<number | null>(null);
+  const applyOne = (id: number) => {
+    setApplying(id);
+    startAction(async () => {
+      try {
+        await applyTo(id);
+      } finally {
+        setApplying(null);
+      }
+    });
+  };
   const [confirmIds, setConfirmIds] = useState<number[] | null>(null);
   const doDelete = (ids: number[]) =>
     run({ ids, remove: true }, async () => {
@@ -299,7 +331,7 @@ export function OffersBrowser({
     return () => window.removeEventListener("khedma:score-pending", on);
   }, [evaluate, pending, visibleIds]);
 
-  // ---------- keyboard: j/k move, x select, s star (Enter is native on the focused link) ----------
+  // ---------- keyboard: j/k move, x select, s star, h hide, a apply (Enter is native on the focused link) ----------
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement;
@@ -311,16 +343,44 @@ export function OffersBrowser({
         const next = Math.max(0, Math.min(page.length - 1, cursor.current + (k === "j" ? 1 : -1)));
         cursor.current = next;
         document.getElementById(`offer-${page[next].id}`)?.focus();
-      } else if ((k === "x" || k === "s") && cursor.current >= 0 && page[cursor.current]) {
+      } else if ("xsha".includes(k) && k.length === 1 && cursor.current >= 0 && page[cursor.current]) {
         e.preventDefault();
         const r = page[cursor.current];
         if (k === "x") toggle(r.id);
-        else star([r.id], !r.starred);
+        else if (k === "s") star([r.id], !r.starred);
+        else if (k === "h") {
+          archive([r.id]);
+          // The next row moves up into the cursor's place: keep focus there so h can be pressed again.
+          requestAnimationFrame(() => document.getElementById(`offer-${page[cursor.current + 1]?.id ?? page[cursor.current - 1]?.id}`)?.focus());
+        } else if (!filters.archived) applyOne(r.id);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   });
+
+  // Saved views: how many offers each one gained since it was last opened in this browser.
+  const [viewNew, setViewNew] = useState<Record<string, number>>({});
+  useEffect(() => {
+    const now = new Date().toISOString().slice(0, 19).replace("T", " ");
+    const out: Record<string, number> = {};
+    try {
+      for (const v of views) {
+        const key = `khedma:view-seen:${v.id}`;
+        const seen = localStorage.getItem(key);
+        // The view on screen is seen now; a view never seen starts counting from now.
+        if (v.query === query || !seen) localStorage.setItem(key, now);
+        if (v.query === query || !seen) continue;
+        const n = applyFilters(all, parseFilters(new URLSearchParams(v.query))).filter((r) => r.created_at > seen).length;
+        if (n) out[v.id] = n;
+      }
+    } catch {
+      /* storage blocked: no badges */
+    }
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage is only readable after hydration
+    setViewNew(out);
+  }, [all, views, query]);
+  const newCount = since ? shown.filter((r) => r.created_at > since).length : 0;
 
   const filtered = countActive(filters) > 0;
   const emptyArchive = filters.archived && all.length === 0;
@@ -339,18 +399,10 @@ export function OffersBrowser({
     onTrack: () => track([r.id]),
     onTailor: () => startAction(async () => await tailorCvFor(r.id)),
     // Set outside the transition so the button answers at once; the redirect to the application takes a moment.
-    onApply: () => {
-      setApplying(r.id);
-      startAction(async () => {
-        try {
-          await applyTo(r.id);
-        } finally {
-          setApplying(null);
-        }
-      });
-    },
+    onApply: () => applyOne(r.id),
     applying: applying === r.id,
     onArchive: () => archive([r.id]),
+    onVote: (v) => vote(r, v),
     onDelete: () => setConfirmIds([r.id]),
     archivedView: filters.archived,
     isNew: since !== null && r.created_at > since,
@@ -359,7 +411,33 @@ export function OffersBrowser({
 
   return (
     <>
-      <OffersToolbar filters={filters} setParams={setParams} sources={sources} countries={countryCodes} myCountries={myCountries} facets={facets} view={view} setView={writeView} views={views} query={query} />
+      <OffersToolbar filters={filters} setParams={setParams} sources={sources} countries={countryCodes} myCountries={myCountries} facets={facets} view={view} setView={writeView} views={views} viewNew={viewNew} query={query} />
+
+      {!filters.archived && (
+        // One tab per contract type, with its count, and the expired offers the list hides by default.
+        <nav aria-label={o.x.tabsLabel} className="mb-3 flex gap-1.5 overflow-x-auto pb-0.5 no-print">
+          {([null, ...JOB_TYPES] as const).map((ty) => {
+            const on = !filters.expired && (ty ? filters.types.length === 1 && filters.types[0] === ty : !filters.types.length);
+            const n = ty ? (facets.type[ty] ?? 0) : Object.values(facets.type).reduce((a, b) => a + b, 0);
+            if (ty && !n && !on) return null;
+            return (
+              <button key={ty ?? "all"} type="button" aria-pressed={on} className={`btn btn-sm shrink-0 ${on ? "btn-primary" : "btn-ghost"}`} onClick={() => setParams({ type: ty, expired: null })}>
+                {ty ? t.jobTypes[ty] : o.x.all} <span className="tabular opacity-70">{n}</span>
+              </button>
+            );
+          })}
+          {((facets.flag.expired ?? 0) > 0 || filters.expired) && (
+            <button type="button" aria-pressed={filters.expired} className={`btn btn-sm shrink-0 ${filters.expired ? "btn-primary" : "btn-ghost"}`} onClick={() => setParams({ expired: filters.expired ? null : "1" })}>
+              {o.x.expired} <span className="tabular opacity-70">{facets.flag.expired ?? 0}</span>
+            </button>
+          )}
+        </nav>
+      )}
+      {newCount > 0 && (
+        <p className="mb-2 flex items-center gap-2 text-[0.8rem] text-muted">
+          <NewChip /> {fmt(o.x.newSince, { n: newCount })}
+        </p>
+      )}
 
       <div aria-live="polite" className="sr-only">{progress ? fmt(o.progress, { i: progress.i, n: progress.n }) : ""}</div>
       {progress && (
@@ -377,7 +455,7 @@ export function OffersBrowser({
       )}
 
       {sel.length > 0 && (
-        <div role="region" aria-label={o.bulkLabel} className="card sticky top-[60px] z-20 mb-3 flex flex-wrap items-center gap-2 p-2.5 shadow-[var(--shadow)]">
+        <div role="region" aria-label={o.bulkLabel} className="card sticky top-[60px] z-30 mb-3 flex flex-wrap items-center gap-2 p-2.5 shadow-[var(--shadow)]">
           <span className="px-2 text-sm font-semibold tabular">{fmt(o.selected, { n: sel.length })}</span>
           <button type="button" className="btn btn-ghost btn-sm" disabled={!!progress} onClick={() => void evaluate(evalItems(sel))}>
             <Sparkles size={14} aria-hidden="true" /> {o.evaluate}
@@ -425,6 +503,19 @@ export function OffersBrowser({
                 </button>
               )}
             </div>
+            {!emptyArchive && (
+              // Ways to find more when the list is empty: loosen what narrows it, or bring in new offers.
+              <div className="mt-3 flex flex-wrap justify-center gap-2 text-sm">
+                {(filters.countries.length > 0 || filters.regions.length > 0) && (
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => setParams({ country: null, region: null })}>{o.x.widenCountries}</button>
+                )}
+                {filters.types.length > 0 && (
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => setParams({ type: null })}>{o.x.allTypes}</button>
+                )}
+                <Link href="/app/profile" className="btn btn-ghost btn-sm">{o.x.addRole}</Link>
+                <Link href="/app/sources?scan=1" className="btn btn-ghost btn-sm">{o.x.scanMore}</Link>
+              </div>
+            )}
           </div>
         ) : view === "table" ? (
           <div className="card overflow-x-auto">
@@ -524,6 +615,7 @@ interface RowProps {
   onApply: () => void;
   applying: boolean;
   onArchive: () => void;
+  onVote: (v: 1 | -1) => void;
   onDelete: () => void;
   archivedView: boolean;
   /** Added since the previous visit to the list. */
@@ -571,6 +663,11 @@ function EstimateChip() {
   return <span className="chip !h-5 !px-1.5 !py-0 text-[0.65rem] text-muted" title={t.offers2.list2.estimateHint}>{t.offers2.list2.estimate}</span>;
 }
 
+/** The evaluation's dimensions, shown on hover over the score ("CV match 4 · Target fit 3 · …"). */
+// ponytail: a native title tooltip; a hover card with bars if people ask for more.
+const breakdown = (t: ReturnType<typeof useT>["t"], r: OfferRow) =>
+  r.dims ? `${t.offers2.x.breakdown}: ${(["match", "target", "growth", "culture", "red_flags"] as const).map((k) => `${t.dims[k]} ${r.dims![k]}/5`).join(" · ")}` : undefined;
+
 function Fit({ r }: { r: OfferRow }) {
   const { t } = useT();
   if (r.score === null)
@@ -581,7 +678,7 @@ function Fit({ r }: { r: OfferRow }) {
     );
   return (
     // Two lines like the cells around it: on one line the verdict was squeezed out of the column by the "estimate" chip.
-    <span className="block min-w-0" role="img" aria-label={`${scoreLabel(t, r.score)}${r.verdict ? ` · ${t.verdicts[r.verdict]}` : ""}${r.engine === "heuristic" ? ` · ${t.offers2.list2.estimateHint}` : ""}`}>
+    <span className="block min-w-0" title={breakdown(t, r)} role="img" aria-label={`${scoreLabel(t, r.score)}${r.verdict ? ` · ${t.verdicts[r.verdict]}` : ""}${r.engine === "heuristic" ? ` · ${t.offers2.list2.estimateHint}` : ""}`}>
       <span className="flex items-center gap-2">
         <span className="bar !w-[42px] shrink-0">
           <span style={{ width: `${((r.score - 1) / 4) * 100}%`, background: scoreColor(r.score) }} />
@@ -601,7 +698,7 @@ function Fit({ r }: { r: OfferRow }) {
 function Score({ r, size }: { r: OfferRow; size: number }) {
   const { t } = useT();
   return r.score !== null ? (
-    <span className="inline-flex items-center gap-2">
+    <span className="inline-flex items-center gap-2" title={breakdown(t, r)}>
       <ScoreRing dec={t.a11y.decimal} value={r.score} size={size} label={scoreLabel(t, r.score)} animate={false} />
       {r.engine === "heuristic" && <EstimateChip />}
       {r.verdict && <VerdictChip verdict={r.verdict} t={t} />}
@@ -666,12 +763,39 @@ function RowMenu(p: RowProps) {
           <MenuItem onClick={p.onTrack}><Bookmark size={14} aria-hidden="true" /> {o.track}</MenuItem>
         )}
         <MenuItem onClick={p.onStar}><Star size={14} aria-hidden="true" /> {r.starred ? o.unstar : o.star}</MenuItem>
+        <MenuItem onClick={() => p.onVote(1)}><ThumbsUp size={14} aria-hidden="true" /> {r.vote === 1 ? o.x.undoMark : o.x.more}</MenuItem>
+        <MenuItem onClick={() => p.onVote(-1)}><ThumbsDown size={14} aria-hidden="true" /> {r.vote === -1 ? o.x.undoMark : o.x.less}</MenuItem>
         <MenuItem onClick={p.onArchive}>
           {p.archivedView ? <ArchiveRestore size={14} aria-hidden="true" /> : <Archive size={14} aria-hidden="true" />} {p.archivedView ? o.restore : o.archive}
         </MenuItem>
         <MenuItem danger onClick={p.onDelete}><Trash2 size={14} aria-hidden="true" /> {o.delete}</MenuItem>
       </Menu>
     </span>
+  );
+}
+
+/** What the posting says about itself: contract (CDI, SIVP…), hybrid work, language, visa sponsor, other sites. */
+function Traits({ r }: { r: OfferRow }) {
+  const { t } = useT();
+  const x = t.offers2.x;
+  const chip = "chip !h-5 !px-1.5 !py-0 text-[0.65rem]";
+  return (
+    <>
+      {r.contracts?.map((c) => <span key={c} className={chip}>{c}</span>)}
+      {r.mode === "hybrid" && <span className={chip}>{x.modes.hybrid}</span>}
+      {r.lang && <span className={`${chip} uppercase`} title={`${x.sLang}: ${x.langs[r.lang]}`}>{r.lang}</span>}
+      {r.sponsor && (
+        <span className={`${chip} chip-success`} title={x.visaHint}>
+          <BadgeCheck size={11} aria-hidden="true" /> {x.visa}
+        </span>
+      )}
+      {(r.sites ?? 1) > 1 && (
+        <span className={chip} title={fmt(x.sitesHint, { n: r.sites! })}>
+          <Globe2 size={11} aria-hidden="true" /> {fmt(x.sites, { n: r.sites! - 1 })}
+        </span>
+      )}
+      {r.vote === 1 && <ThumbsUp size={12} className="text-accent-text" aria-label={x.voteMore} />}
+    </>
   );
 }
 
@@ -722,7 +846,10 @@ function TableRow(p: RowProps) {
         </div>
       </div>
       <div role="cell" className="min-w-0 text-[0.8rem] text-ink-2">
-        <p className="font-medium">{t.jobTypes[r.type]}</p>
+        <p className="flex flex-wrap items-center gap-1 font-medium">
+          <span className="mr-0.5">{t.jobTypes[r.type]}</span>
+          <Traits r={r} />
+        </p>
         <p className="truncate text-muted">
           {r.location || (r.remote ? "" : "—")}
           {r.remote && (
@@ -765,7 +892,9 @@ function OfferCard(p: RowProps & { i: number }) {
         <input type="checkbox" className="mt-1 size-4 accent-[var(--accent)]" aria-label={`${t.offers2.col.select} : ${r.title}`} checked={p.selected} onChange={p.onToggle} />
         <CompanyAvatar name={r.company} size={38} />
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[0.78rem] text-muted">{r.company} · {t.jobTypes[r.type]}</p>
+          <p className="truncate text-[0.78rem] text-muted">
+            {r.company} · <span className="chip !h-5 !px-1.5 !py-0 text-[0.65rem] font-semibold text-ink-2">{t.jobTypes[r.type]}</span>
+          </p>
           <Link id={`offer-${r.id}`} href={`/app/jobs/${r.id}`} onFocus={p.onFocus} className="line-clamp-2 text-[0.95rem] font-semibold leading-snug text-ink hover:text-accent-text">
             {r.title}
           </Link>
@@ -778,8 +907,11 @@ function OfferCard(p: RowProps & { i: number }) {
       </div>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-muted">
         {p.isNew && <NewChip />}
+        {/* Freshness: the posting date when the board gives one, else the day it was added. */}
+        <span className="tabular">{fmtDate(postedDay(r), p.locale)}</span>
         {r.location && <span className="inline-flex items-center gap-1"><MapPin size={13} aria-hidden="true" />{r.location}</span>}
         {r.remote && <span className="inline-flex items-center gap-1 text-accent-text"><Wifi size={13} aria-hidden="true" />{t.offers2.remote}</span>}
+        <Traits r={r} />
         <DupChip r={r} />
         <EvergreenChip reasons={r.evergreen} t={t} />
       </div>

@@ -29,19 +29,33 @@ export function parseDescription(text: string): Block[] {
   return blocks;
 }
 
-export function FormattedDescription({ text }: { text: string }) {
+const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** Wraps the given terms (whole words, any case) in <mark>; longest first so "React Native" wins over "React". */
+export function marker(terms: string[]): (s: string) => React.ReactNode {
+  const list = [...new Set(terms.map((x) => x.trim()).filter((x) => x.length >= 2))].sort((a, b) => b.length - a.length).slice(0, 80);
+  if (!list.length) return (s) => s;
+  const re = new RegExp(`(?<![\\p{L}\\p{N}])(${list.map(esc).join("|")})(?![\\p{L}\\p{N}])`, "giu");
+  return (s) => {
+    const parts = s.split(re);
+    return parts.length === 1 ? s : parts.map((p, i) => (i % 2 ? <mark key={i} className="rounded bg-accent-soft px-0.5 text-ink">{p}</mark> : p));
+  };
+}
+
+export function FormattedDescription({ text, highlight = [] }: { text: string; highlight?: string[] }) {
   const blocks = parseDescription(text);
+  const m = marker(highlight);
   return (
     <div className="prose-doc max-w-none text-[0.95rem]">
       {blocks.map((b, i) =>
         b.kind === "h" ? (
           <h3 key={i} className={i === 0 ? "!mt-0" : ""}>{b.text}</h3>
         ) : b.kind === "p" ? (
-          <p key={i}>{b.text}</p>
+          <p key={i}>{m(b.text)}</p>
         ) : b.kind === "ul" ? (
-          <ul key={i}>{b.items.map((x, k) => <li key={k}>{x}</li>)}</ul>
+          <ul key={i}>{b.items.map((x, k) => <li key={k}>{m(x)}</li>)}</ul>
         ) : (
-          <ol key={i}>{b.items.map((x, k) => <li key={k}>{x}</li>)}</ol>
+          <ol key={i}>{b.items.map((x, k) => <li key={k}>{m(x)}</li>)}</ol>
         ),
       )}
     </div>

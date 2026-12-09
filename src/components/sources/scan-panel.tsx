@@ -41,6 +41,7 @@ import type { FeedRowState } from "@/lib/repo/sources";
 import { deleteSavedSearch, loadFeedState, saveScanOptions, saveSearch, widenScan } from "@/app/actions/sources";
 import type { SavedSearch } from "@/lib/repo/sources";
 import { applyTo, archiveOffers, evaluateOffer, tailorCvFor, trackOffers } from "@/app/actions/jobs";
+import { loadSynonyms, saveSynonyms } from "@/app/app/jobs/actions";
 import { Picks } from "./picks";
 import { errorReason } from "./error-reason";
 import { useScan, type FoundJob, type ScanDone, type ScanOutcome, type ScanSnapshot, type SourceStatus } from "./use-scan";
@@ -100,7 +101,11 @@ export function ScanPanel({
   const [kw, setKw] = useState(keywords.join(", "));
   const [countries, setCountries] = useState<string[]>(places.countries);
   const [remote, setRemote] = useState<Remote>(places.remote);
-  const [types, setTypes] = useState<JobType[]>(saved.types);
+  // ?types=pfe (the PFE season hint on Offers) picks those types for this scan.
+  const [types, setTypes] = useState<JobType[]>(() => {
+    const asked = (params.get("types") ?? "").split(",").filter((x): x is JobType => (JOB_TYPES as string[]).includes(x));
+    return asked.length ? asked : saved.types;
+  });
   const [negatives, setNegatives] = useState(saved.negatives.join(", "));
   const [options, setOptions] = useState(false);
   // A long country list buried the scan form (30 chips on a phone): show a few, the rest behind "+N".
@@ -460,6 +465,7 @@ export function ScanPanel({
               <input id="scan-negatives" className="input !h-8 min-w-0 flex-1 !py-0 text-sm" value={negatives} disabled={busy} placeholder={t.offers2.searchBar.negativesPh} onChange={(e) => setNegatives(e.target.value)} onBlur={() => persistOptions({})} />
             </label>
           </div>
+          <SynonymsField disabled={busy} />
           <p className="text-[0.75rem] text-muted">
             {m.optionsSaved} <Link href="/app/sources/preferences" className="font-semibold text-accent-text">{m.prefsLink}</Link>
           </p>
@@ -1202,5 +1208,43 @@ function ScanSteps({ m, active, finished, total }: { m: Dict["sources2"]["scan2"
         );
       })}
     </ol>
+  );
+}
+
+/** The user's synonym lines, read when the options open and saved on blur: scans keep titles with any of the words. */
+function SynonymsField({ disabled }: { disabled: boolean }) {
+  const { t } = useT();
+  const x = t.offers2.x;
+  const toast = useToast();
+  const [text, setText] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    loadSynonyms().then(
+      (l) => live && setText(l.join("\n")),
+      () => live && setText(""),
+    );
+    return () => {
+      live = false;
+    };
+  }, []);
+  return (
+    <label className="block">
+      <span className="eyebrow text-[0.68rem]">{x.synonyms}</span>
+      <textarea
+        id="scan-synonyms"
+        rows={2}
+        className="input mt-1 w-full text-sm"
+        value={text ?? ""}
+        disabled={disabled || text === null}
+        placeholder="data analyst = analyste de données"
+        onChange={(e) => setText(e.target.value)}
+        onBlur={async () => {
+          if (text === null) return;
+          setText((await saveSynonyms(text)).join("\n"));
+          toast.success(x.synonymsSaved);
+        }}
+      />
+      <span className="mt-1 block text-[0.75rem] text-muted">{x.synonymsHint}</span>
+    </label>
   );
 }

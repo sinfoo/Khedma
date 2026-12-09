@@ -4,6 +4,7 @@ import type { Job } from "../types";
 import { buildCandidateModel, detectField, detectLevel, detectSeniorityMonths, detectLanguages } from "./profile-model";
 import { similarity, tokenize, topKeywords } from "./similarity";
 import { recommendActions, recommendOffers, recommendRoles, recommendSkills, recommendSources, recommendCompanies } from "./engine";
+import { leanScorer, suggestNegatives } from "./feedback";
 
 const CV_FR = `# Safwen Ben Salah
 Élève ingénieur en 2ème année, Génie Informatique, ENIT — Tunis
@@ -188,4 +189,20 @@ test("roles, sources, skills, companies, actions", () => {
   assert.ok(actions.every((a) => a.href));
   assert.equal(actions[0].priority >= actions[actions.length - 1].priority, true);
   assert.ok(recommendActions(m, { hasCv: false, offers: [], unevaluated: 0, sources: 0, lastScanAt: null, targetRoles: 1, applications: [], skills: [] }).some((a) => a.key === "noCv"));
+});
+
+test("feedback: offers lean towards the ones marked more or less like this; repeated hides suggest an excluded word", () => {
+  const lean = leanScorer([
+    { title: "Stage développeur React", company: "Acme", vote: 1 },
+    { title: "Commercial terrain B2B", company: "Globex", vote: -1 },
+  ]);
+  assert.ok(lean({ title: "Stage développeur React Native", company: "Other" }) > 0.5);
+  assert.equal(lean({ title: "Comptable", company: "Globex SA" }), -0.5, "same employer counts half");
+  assert.ok(lean({ title: "Commercial terrain", company: "X" }) < -0.5);
+  assert.equal(lean({ title: "Data analyst", company: "Y" }), 0);
+  assert.equal(leanScorer([])({ title: "x", company: "y" }), 0);
+  const down = ["Commercial sédentaire", "Technico-commercial", "Commercial terrain", "Stage commercial"];
+  assert.deepEqual(suggestNegatives(down, ["Stage développeur"], []), [{ word: "commercial", n: 4 }]);
+  assert.deepEqual(suggestNegatives(down, [], ["word:commercial"]), [], "already excluded");
+  assert.deepEqual(suggestNegatives(down, ["Ingénieur commercial"], []), [], "a kept offer has it");
 });
