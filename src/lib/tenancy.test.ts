@@ -36,6 +36,8 @@ test("process-wide state holds no account data", () => {
     "__khedmaAutoTimer", // local only
     "__khedmaRobots", // public robots.txt files
     "__khedmaHttpCache", // public job board pages
+    "__khedmaHostSlots", // request slots per job board host
+    "__khedmaFailStreaks", // failed runs per public board (kind:handle); keyed boards are never paused
   ]);
   const found = new Set(sources.flatMap((s) => [...s.text.matchAll(/globalThis(?:\s+as\s+\{\s*)?\.?(__khedma\w+)/g)].map((m) => m[1])));
   assert.ok(found.size >= 5, "the scan for process-wide state found nothing: fix the pattern");
