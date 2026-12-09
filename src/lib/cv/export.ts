@@ -71,11 +71,13 @@ export function atsPlainText(markdown: string, locale: Locale): string {
   return out.join("\n").replace(/\n{3,}/g, "\n\n").trim() + "\n";
 }
 
-/** Share of the offer's recognised skills present in the CV text. */
+/** Share of the offer's recognised skills present in the CV text; `overused` are repeated so often they read as stuffing. */
 export function keywordCoverage(offerText: string, cv: string) {
   const keywords = extractSkills(offerText ?? "");
   const have = new Set(extractSkills(cv ?? "").map((s) => s.toLowerCase()));
   const present = keywords.filter((k) => have.has(k.toLowerCase()));
   const missing = keywords.filter((k) => !have.has(k.toLowerCase()));
-  return { keywords, present, missing, pct: keywords.length ? Math.round((present.length / keywords.length) * 100) : null };
+  const times = (k: string) => ((cv ?? "").match(new RegExp(`(?<![\\p{L}\\p{N}])${k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}])`, "giu")) ?? []).length;
+  const overused = present.filter((k) => times(k) > 4);
+  return { keywords, present, missing, overused, pct: keywords.length ? Math.round((present.length / keywords.length) * 100) : null };
 }

@@ -1,46 +1,33 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import ReactMarkdown, { type Components } from "react-markdown";
-import remarkGfm from "remark-gfm";
-import { CheckCircle2, Download, FileText, Printer, XCircle } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { ArrowDown, ArrowUp, Download, FileText, GripVertical, PencilLine, Plus, Printer, RotateCcw, Trash2 } from "lucide-react";
 import { useT } from "@/lib/i18n/client";
 import { fmt } from "@/lib/i18n/dict";
-import { parseCv, SECTION_LABELS, type CvSection } from "@/lib/cv/sectionize";
-import { atsVerify, type AtsLayout } from "@/lib/cv/ats-check";
-import { atsPlainText, type Paper } from "@/lib/cv/export";
-import type { Locale } from "@/lib/types";
+import { useToast } from "@/components/kit/toast";
+import { DocFit } from "@/app/print/[id]/doc-fit";
+import { saveCvVersion, removeCvVersion } from "@/app/app/profile/cv/actions";
+import { atsVerify } from "@/lib/cv/ats-check";
+import { atsPlainText, keywordCoverage, type Paper } from "@/lib/cv/export";
+import { DOC_ACCENTS, DOC_FONTS, DOC_TEMPLATES, LEGACY_TEMPLATE, MARGIN_MM, TEMPLATE_INFO, TEMPLATE_TAGS, docFontFamily, fitSteps, type DocStyle, type DocTemplate, type TemplateTag } from "@/lib/cv/doc-style";
+import { EMPTY_LAYOUT, layoutSections, type CvLayout } from "@/lib/cv/arrange";
+import { MAIN_ID, versionMarkdown, type CvVersion } from "@/lib/cv/versions";
+import { FactGate, useFacts } from "@/components/writing-lint";
+import { useAutosave, SaveIndicator } from "./autosave";
+import { MarkdownEditor } from "./cv-panels";
+import { AtsScore, ContentChecks, PdfReadBack } from "./cv-checks";
+import { CvSheet, Zoom } from "./cv-sheet";
 
-const TEMPLATES = ["classic", "modern", "compact", "ats"] as const;
-type Template = (typeof TEMPLATES)[number];
-// What each template looks like to a parser (fonts as declared in the paper CSS below).
-const LAYOUT: Record<Template, AtsLayout> = {
-  classic: { columns: 1, fonts: ["Instrument Sans"] },
-  modern: { columns: 2, fonts: ["Instrument Sans"] },
-  compact: { columns: 2, fonts: ["Instrument Sans"] },
-  ats: { columns: 1, fonts: ["Arial"] },
-};
-
-export interface Coverage {
+export interface OfferOption {
+  id: number;
   title: string;
   company: string;
-  pct: number | null;
-  present: string[];
-  missing: string[];
+  applied: number;
 }
 
-// Print-safe accents, each ≥ 4.5:1 on white.
-const ACCENTS = [
-  { key: "blue", hex: "#0b5cad" },
-  { key: "green", hex: "#17703f" },
-  { key: "saffron", hex: "#8a5a00" },
-  { key: "ink", hex: "#12161d" },
-  { key: "plum", hex: "#6b2f8a" },
-  { key: "red", hex: "#b3261e" },
-] as const;
-type AccentKey = (typeof ACCENTS)[number]["key"];
-
-const SIDEBAR_KEYS = new Set(["skills", "languages", "certifications", "interests"]);
+/** Templates that print headings in black: the accent only colours links there. */
+const BLACK = new Set<DocTemplate>(["ats", "harvard", "engineering", "persian"]);
 
 function download(name: string, text: string, type: string) {
   const url = URL.createObjectURL(new Blob([text], { type }));
@@ -51,325 +38,400 @@ function download(name: string, text: string, type: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-// Paper typography: fixed dark-on-white regardless of app theme.
-const md = (size: "base" | "sm"): Components => ({
-  h1: ({ children }) => <h3 className="cv-h3">{children}</h3>,
-  h2: ({ children }) => <h3 className="cv-h3">{children}</h3>,
-  h3: ({ children }) => <h3 className="cv-h3">{children}</h3>,
-  h4: ({ children }) => <h4 className="cv-h3">{children}</h4>,
-  p: ({ children }) => <p className={size === "sm" ? "my-0.5" : "my-1"}>{children}</p>,
-  ul: ({ children }) => <ul className="my-1 list-disc pl-[1.1em]">{children}</ul>,
-  ol: ({ children }) => <ol className="my-1 list-decimal pl-[1.2em]">{children}</ol>,
-  li: ({ children }) => <li className="cv-li my-[0.15em]">{children}</li>,
-  strong: ({ children }) => <strong className="font-semibold text-[#0d1117]">{children}</strong>,
-  a: ({ children, href }) => (
-    <a href={href} className="underline decoration-[0.5px] underline-offset-2">
-      {children}
-    </a>
-  ),
-});
+const hash = (s: string) => {
+  let h = 0;
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
+  return h;
+};
 
-export function CvStudio({ markdown, fromUpload, fileBase, paper = "a4", coverage = null }: { markdown: string; fromUpload: boolean; fileBase: string; paper?: Paper; coverage?: Coverage | null }) {
+export function CvStudio({
+  markdown,
+  fromUpload,
+  fileBase,
+  paper = "a4",
+  fonts,
+  versions: initial,
+  country,
+  offers,
+  offer,
+}: {
+  markdown: string;
+  fromUpload: boolean;
+  fileBase: string;
+  paper?: Paper;
+  fonts: string;
+  versions: CvVersion[];
+  country: string;
+  offers: OfferOption[];
+  offer: { id: number; title: string; company: string; text: string } | null;
+}) {
   const { t, locale } = useT();
   const s = t.profile2.studio;
-  const [tpl, setTpl] = useState<Template>("classic");
-  const [accent, setAccent] = useState<AccentKey>("blue");
-  const [labels, setLabels] = useState<Locale | "asis">(locale);
-  // The chosen design, accent and heading language survive a reload (this browser only; nothing to sync).
+  const toast = useToast();
+  const router = useRouter();
+  const [list, setList] = useState(initial);
+  const [activeId, setActiveId] = useState(MAIN_ID);
+  const [editing, setEditing] = useState(false);
+  const [tailor, setTailor] = useState(false);
+  const [filter, setFilter] = useState<TemplateTag | "all">("all");
+  const [tab, setTab] = useState<"design" | "preview" | "checks">("preview");
+  const [fit, setFit] = useState<{ applied: number; pages: number } | null>(null);
+  const [dragging, setDragging] = useState<string | null>(null);
+  const v = list.find((x) => x.id === activeId) ?? list[0];
+
+  const save = useCallback((x: CvVersion) => saveCvVersion(x), []);
+  const auto = useAutosave(save, 500);
+
+  // The last version opened, and the studio's first design choices (kept in this browser), carry over.
   useEffect(() => {
     try {
-      const v = JSON.parse(localStorage.getItem("khedma:cv-studio") ?? "{}") as { tpl?: Template; accent?: AccentKey; labels?: Locale | "asis" };
-      if (v.tpl && v.tpl in LAYOUT) setTpl(v.tpl);
-      if (v.accent && ACCENTS.some((a) => a.key === v.accent)) setAccent(v.accent);
-      if (v.labels === "fr" || v.labels === "en" || v.labels === "asis") setLabels(v.labels);
+      const id = localStorage.getItem("khedma:cv-version");
+      if (id && initial.some((x) => x.id === id)) setActiveId(id);
+      const legacy = localStorage.getItem("khedma:cv-studio");
+      if (!legacy) return;
+      localStorage.removeItem("khedma:cv-studio");
+      const o = JSON.parse(legacy) as { tpl?: string; labels?: string };
+      const tpl = LEGACY_TEMPLATE[o.tpl ?? ""] ?? (DOC_TEMPLATES as readonly string[]).find((k) => k === o.tpl);
+      const main = initial[0];
+      if (initial.length === 1 && main.style.template === "classic" && tpl && tpl !== "classic") {
+        const next = { ...main, style: { ...main.style, template: tpl as DocTemplate }, labels: o.labels === "fr" || o.labels === "en" ? o.labels : main.labels };
+        setList([next]);
+        void saveCvVersion(next);
+      }
     } catch {
-      // storage blocked or malformed: keep the defaults
+      // storage blocked or malformed: keep the stored versions
     }
-  }, []);
-  // Stored when the student picks something, not from an effect: an effect also runs on load, before the stored choice
-  // is applied, and wrote the defaults over it (in dev, where effects run twice, the choice was lost on every reload).
-  const choose = (patch: { tpl?: Template; accent?: AccentKey; labels?: Locale | "asis" }) => {
-    const next = { tpl, accent, labels, ...patch };
-    setTpl(next.tpl);
-    setAccent(next.accent);
-    setLabels(next.labels);
+  }, [initial]);
+
+  const update = (patch: Partial<CvVersion>) => {
+    const next = { ...v, ...patch };
+    setList((l) => l.map((x) => (x.id === next.id ? next : x)));
+    auto.schedule(next);
+  };
+  const style = (patch: Partial<DocStyle>) => update({ style: { ...v.style, ...patch } });
+  const layout = (patch: Partial<CvLayout>) => update({ layout: { ...v.layout, ...patch } });
+
+  const open = async (id: string) => {
+    await auto.flush();
+    setActiveId(id);
+    setEditing(false);
     try {
-      localStorage.setItem("khedma:cv-studio", JSON.stringify(next));
+      localStorage.setItem("khedma:cv-version", id);
     } catch {
       // storage blocked
     }
   };
-  const hex = tpl === "ats" ? "#111111" : ACCENTS.find((a) => a.key === accent)!.hex;
-  const ats = atsVerify(markdown, LAYOUT[tpl]);
-  const textLocale: Locale = labels === "asis" ? locale : labels;
+  const create = async (from: Partial<CvVersion>) => {
+    await auto.flush();
+    const next: CvVersion = { ...v, id: `v${Date.now().toString(36)}`, name: fmt(s.versions.newName, { name: v.name }), ...from };
+    const r = await saveCvVersion(next);
+    if (!r.ok) return toast.error(s.versions.full);
+    setList((l) => [...l, r.version]);
+    await open(r.version.id);
+    toast.success(s.versions.saved);
+  };
+  const remove = async () => {
+    if (v.id === MAIN_ID || !confirm(fmt(s.versions.removeConfirm, { name: v.name }))) return;
+    await removeCvVersion(v.id);
+    setList((l) => l.filter((x) => x.id !== v.id));
+    await open(MAIN_ID);
+  };
 
-  const doc = parseCv(markdown);
-  // The ATS template always prints standard headings so parsers key off them.
-  const title = (sec: CvSection) => ((labels !== "asis" || tpl === "ats") && sec.key !== "other" ? SECTION_LABELS[textLocale][sec.key] : sec.title);
-  const introLines = doc.intro.split("\n").map((l) => l.trim()).filter(Boolean);
-  const headline = introLines.filter((l) => /^\*\*.+\*\*$/.test(l) || !/[@·|]|https?:|\+?\d{2}[\d ]{6,}/.test(l)).map((l) => l.replace(/^\*\*|\*\*$/g, ""));
-  const contact = introLines.filter((l) => !headline.includes(l.replace(/^\*\*|\*\*$/g, ""))).flatMap((l) => l.split(/\s*[·|•]\s*/)).filter(Boolean);
-
-  const section = (sec: CvSection, i: number, small = false) => (
-    <section key={i} className="cv-section">
-      <h2 className="cv-h2">{title(sec)}</h2>
-      <ReactMarkdown remarkPlugins={[remarkGfm]} components={md(small ? "sm" : "base")}>
-        {sec.body}
-      </ReactMarkdown>
-    </section>
-  );
-
-  const inline = (text: string) => (
-    <ReactMarkdown remarkPlugins={[remarkGfm]} components={{ p: ({ children }) => <>{children}</> }}>
-      {text}
-    </ReactMarkdown>
-  );
-
-  const name = doc.name || fileBase;
+  const base = v.md.trim() ? v.md : markdown;
+  const md = useMemo(() => versionMarkdown(v, markdown, locale, tailor && offer ? offer.text : ""), [v, markdown, locale, tailor, offer]);
+  const ats = atsVerify(md, { columns: 1, fonts: [docFontFamily(v.style)] });
+  const coverage = offer ? keywordCoverage(offer.text, md) : null;
+  const facts = useFacts(markdown, v.md.trim() ? md : "");
+  const sections = layoutSections(base, v.layout);
+  const steps = useMemo(() => (v.style.fit ? fitSteps(v.style) : []), [v.style]);
+  const onFit = useCallback((applied: number, pages: number) => setFit({ applied, pages }), []);
+  const fitNote = (() => {
+    if (!fit) return null;
+    if (fit.pages > 1) return fmt(s.fitLong, { n: fit.pages });
+    if (!fit.applied) return s.fitOk;
+    const used = fitSteps(v.style).slice(0, fit.applied);
+    const size = [...used].reverse().find((x) => x["--doc-fs"])?.["--doc-fs"];
+    const parts = [used.some((x) => x["--doc-lh"]) && s.fitSteps.lines, used.some((x) => x["--doc-mx"]) && s.fitSteps.margins, size && fmt(s.fitSteps.size, { n: parseFloat(size) })].filter(Boolean);
+    return fmt(s.fitted, { list: parts.join(", ") });
+  })();
+  const moveTo = (id: string, to: number) => {
+    const ids = sections.map((x) => x.id).filter((x) => x !== id);
+    ids.splice(Math.max(0, Math.min(ids.length, to)), 0, id);
+    layout({ order: ids });
+  };
+  const docxHref = `/app/profile/cv/docx?v=${encodeURIComponent(v.id)}&paper=${paper}${tailor && offer ? `&job=${offer.id}` : ""}`;
+  const pane = (k: typeof tab) => (tab === k ? "" : "max-xl:hidden");
 
   return (
-    <div className="grid items-start gap-6 xl:grid-cols-[280px_minmax(0,1fr)]">
-      <style>{`
-        .cv-paper { --cv-accent: ${hex}; color: #1f242c; background: #fff; font-family: var(--font-sans), "Segoe UI", Arial, sans-serif; }
-        .cv-paper h1, .cv-paper h2, .cv-paper h3, .cv-paper h4 { font-family: var(--font-sans), "Segoe UI", Arial, sans-serif; letter-spacing: 0; color: #0d1117; }
-        .cv-paper .cv-name { font-family: var(--font-display), var(--font-sans), sans-serif; letter-spacing: -0.01em; }
-        .cv-paper .cv-h2 { color: var(--cv-accent); font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; break-after: avoid; }
-        .cv-paper .cv-h3 { font-weight: 650; break-after: avoid; margin-top: 0.55em; }
-        .cv-paper .cv-section, .cv-paper .cv-li { break-inside: avoid; }
-        .cv-paper li::marker { color: var(--cv-accent); }
-        .cv-classic { font-size: 10pt; line-height: 1.42; }
-        .cv-classic .cv-h2 { font-size: 9.5pt; border-bottom: 1px solid var(--cv-accent); padding-bottom: 2pt; margin: 12pt 0 5pt; }
-        .cv-classic .cv-h3 { font-size: 10.5pt; }
-        .cv-modern { font-size: 9.6pt; line-height: 1.42; }
-        .cv-modern .cv-h2 { font-size: 9pt; margin: 11pt 0 4pt; }
-        .cv-modern .cv-h3 { font-size: 10pt; }
-        .cv-modern .cv-side { background: color-mix(in srgb, var(--cv-accent) 8%, #fff); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-        .cv-compact { font-size: 8.8pt; line-height: 1.32; }
-        .cv-compact .cv-h2 { font-size: 8.4pt; margin: 7pt 0 2pt; border-bottom: 0.75pt solid #d5d8dd; padding-bottom: 1pt; }
-        .cv-compact .cv-h3 { font-size: 9.2pt; margin-top: 0.35em; }
-        .cv-ats { font-family: Arial, Helvetica, sans-serif; font-size: 10.5pt; line-height: 1.4; color: #000; }
-        .cv-ats h1, .cv-ats h2, .cv-ats h3, .cv-ats h4, .cv-ats .cv-name { font-family: Arial, Helvetica, sans-serif; color: #000; }
-        .cv-ats .cv-h2 { font-size: 11pt; letter-spacing: 0.04em; border-bottom: 1px solid #000; padding-bottom: 2pt; margin: 12pt 0 5pt; }
-        .cv-ats .cv-h3 { font-size: 10.5pt; }
-        .cv-ats li::marker { color: #000; }
-        @page { size: ${paper === "letter" ? "Letter" : "A4"}; margin: 12mm 13mm; }
-        @media print {
-          main#main { padding: 0 !important; max-width: none !important; }
-          .cv-paper { box-shadow: none !important; border: 0 !important; width: auto !important; min-height: 0 !important; padding: 0 !important; margin: 0 !important; }
-          .cv-modern .cv-grid { min-height: 0 !important; }
-        }
-      `}</style>
+    <div className="space-y-4">
+      <style id="doc-page-css">{`@page { size: ${paper === "letter" ? "Letter" : "A4"}; margin: ${MARGIN_MM[v.style.margins][1]}mm ${MARGIN_MM[v.style.margins][0]}mm; }`}</style>
+      <style>{`@media print { main#main { padding: 0 !important; max-width: none !important; } }`}</style>
 
-      <aside className="space-y-5 no-print xl:sticky xl:top-20">
-        <fieldset>
-          <legend className="label">{s.template}</legend>
-          <div className="space-y-1.5">
-            {TEMPLATES.map((k) => (
-              <label key={k} className="card flex cursor-pointer items-start gap-3 p-3 has-checked:!border-accent has-checked:!bg-accent-soft">
-                <input type="radio" name="tpl" className="mt-1 accent-[var(--accent)]" checked={tpl === k} onChange={() => choose({ tpl: k })} />
-                <span>
-                  <span className="block text-sm font-semibold">{s.templates[k]}</span>
-                  <span className="block text-xs text-muted">{s.templateHints[k]}</span>
-                </span>
-              </label>
+      {/* Version bar */}
+      <section className="card flex flex-wrap items-end gap-3 p-4 no-print" aria-label={s.versions.label}>
+        <div className="min-w-44 flex-1">
+          <label className="label" htmlFor="cv-version">{s.versions.label}</label>
+          <select id="cv-version" className="input" value={v.id} onChange={(e) => void open(e.target.value)}>
+            {list.map((x) => (
+              <option key={x.id} value={x.id}>{x.id === MAIN_ID ? `${x.name} · ${s.versions.main}` : x.name}</option>
             ))}
+          </select>
+        </div>
+        <div className="min-w-44 flex-1">
+          <label className="label" htmlFor="cv-version-name">{s.versions.name}</label>
+          <input id="cv-version-name" className="input" maxLength={40} value={v.name} onChange={(e) => update({ name: e.target.value })} />
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => void create({})}>
+            <Plus size={14} aria-hidden="true" /> {s.versions.add}
+          </button>
+          {v.id !== MAIN_ID && (
+            <button type="button" className="btn btn-ghost btn-sm text-danger" onClick={() => void remove()}>
+              <Trash2 size={14} aria-hidden="true" /> {s.versions.remove}
+            </button>
+          )}
+          <SaveIndicator status={auto.status} at={auto.at} onRetry={() => void auto.flush()} />
+        </div>
+        <p className="basis-full text-xs text-muted">
+          {s.versions.hint}{" "}
+          {v.id === MAIN_ID ? s.versions.follows : v.md.trim() ? s.versions.own : s.versions.follows}
+          {v.id !== MAIN_ID && (
+            <>
+              {" "}
+              <button type="button" className="font-semibold text-accent-text hover:underline" onClick={() => {
+                if (!editing && !v.md.trim()) update({ md: markdown });
+                setEditing((e) => !e);
+              }}>
+                <PencilLine size={12} aria-hidden="true" className="inline" /> {editing ? s.versions.done : s.versions.edit}
+              </button>
+              {v.md.trim() && (
+                <>
+                  {" · "}
+                  <button type="button" className="font-semibold text-accent-text hover:underline" onClick={() => { update({ md: "" }); setEditing(false); }}>
+                    <RotateCcw size={12} aria-hidden="true" className="inline" /> {s.versions.reset}
+                  </button>
+                </>
+              )}
+            </>
+          )}
+        </p>
+        {editing && v.id !== MAIN_ID && (
+          <div className="basis-full">
+            <MarkdownEditor id="cv-version-md" label={s.versions.editor} value={v.md} onChange={(x) => update({ md: x })} />
           </div>
-        </fieldset>
+        )}
+      </section>
 
-        <fieldset>
-          <legend className="label">{s.accent}</legend>
-          <div className="flex flex-wrap gap-2">
-            {ACCENTS.map((a) => (
-              <label key={a.key} className="relative -m-1 cursor-pointer p-1" title={s.accents[a.key]}>
-                <input type="radio" name="accent" className="peer sr-only" checked={accent === a.key} onChange={() => choose({ accent: a.key })} />
-                <span className="sr-only">{s.accents[a.key]}</span>
-                <span
-                  aria-hidden="true"
-                  className="block size-8 rounded-full ring-offset-2 ring-offset-[var(--surface)] peer-checked:ring-2 peer-checked:ring-[var(--ink)] peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-[var(--ring)]"
-                  style={{ background: a.hex }}
-                />
-              </label>
-            ))}
-          </div>
-        </fieldset>
+      {/* Phone: one pane at a time. Desktop: design, preview and checks side by side. */}
+      <div role="tablist" aria-label={s.title} className="seg w-full no-print xl:hidden">
+        {(["design", "preview", "checks"] as const).map((k) => (
+          <button key={k} type="button" role="tab" aria-selected={tab === k} className="seg-btn flex-1" onClick={() => setTab(k)}>{s.tabs[k]}</button>
+        ))}
+      </div>
 
-        <fieldset>
-          <legend className="label">{s.labels}</legend>
-          <div className="inline-flex rounded-xl border border-line bg-surface-2 p-0.5">
-            {(["fr", "en", "asis"] as const).map((k) => (
-              <label key={k} className="btn btn-sm cursor-pointer !border-0 has-checked:!bg-surface has-checked:!text-ink has-checked:!shadow-[var(--shadow-sm)] text-muted has-focus-visible:outline-2 has-focus-visible:outline-[var(--ring)]">
-                <input type="radio" name="labels" className="sr-only" checked={labels === k} onChange={() => choose({ labels: k })} />
-                {k === "asis" ? (
-                  <>
-                    <span aria-hidden="true">Aa</span>
-                    <span className="sr-only">{s.asIs}</span>
-                  </>
-                ) : (
-                  k.toUpperCase()
-                )}
-              </label>
-            ))}
-          </div>
-        </fieldset>
+      <div className="grid items-start gap-5 xl:grid-cols-[300px_minmax(0,1fr)_300px]">
+        {/* Design */}
+        <aside className={`space-y-5 no-print xl:sticky xl:top-20 ${pane("design")}`}>
+          <fieldset>
+            <legend className="label">{s.template}</legend>
+            <div role="group" aria-label={s.filter} className="mb-2 flex flex-wrap gap-1.5">
+              {(["all", ...TEMPLATE_TAGS] as const).map((k) => (
+                <button key={k} type="button" aria-pressed={filter === k} className={`chip cursor-pointer pointer-coarse:min-h-10 ${filter === k ? "chip-accent" : ""}`} onClick={() => setFilter(k)}>{s.filters[k]}</button>
+              ))}
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              {DOC_TEMPLATES.filter((k) => filter === "all" || TEMPLATE_INFO[k].includes(filter)).map((k) => (
+                <label key={k} className="card cursor-pointer overflow-hidden p-1.5 has-checked:!border-accent has-checked:!bg-accent-soft has-focus-visible:outline-2 has-focus-visible:outline-[var(--ring)]">
+                  <input type="radio" name="tpl" className="sr-only" checked={v.style.template === k} onChange={() => style({ template: k })} />
+                  <Zoom clip={110} className="pointer-events-none rounded-sm bg-white">
+                    <CvSheet md={base} style={{ ...v.style, template: k, fit: false }} paper={paper} fonts={fonts} />
+                  </Zoom>
+                  <span className="mt-1 block px-0.5 text-xs font-semibold">{s.templates[k]}</span>
+                </label>
+              ))}
+            </div>
+            <div className="mt-2 rounded-lg bg-surface-2 p-3 text-xs text-ink-2">
+              <p>{s.templateHints[v.style.template]}</p>
+              <p className="mt-1.5 font-semibold">{s.whenLabel}</p>
+              <p>{s.when[v.style.template]}</p>
+              <p className="mt-1.5 font-semibold">{s.tipLabel}</p>
+              <p>{s.tips[v.style.template]}</p>
+            </div>
+          </fieldset>
 
-        <section className="card p-4" aria-labelledby="ats-score-h" aria-live="polite">
-          <div className="flex items-center justify-between gap-2">
-            <h2 id="ats-score-h" className="text-sm font-semibold" style={{ fontFamily: "var(--font-sans)", letterSpacing: 0 }}>{s.ats.title}</h2>
-            <span className={`chip ${ats.grade === "A" ? "chip-success" : ats.grade === "B" ? "chip-accent" : ats.grade === "C" ? "chip-saffron" : "chip-danger"} tabular`}>
-              {fmt(s.ats.grade, { g: ats.grade })} · {ats.score}/100
-            </span>
-          </div>
-          <p className="hint mt-1">{s.ats.hint}</p>
-          <ul className="mt-3 space-y-1 text-xs">
-            {ats.items.map((i) => (
-              <li key={i.id} className={`flex items-start gap-1.5 ${i.ok ? "text-ink-2" : "text-danger"}`}>
-                {i.ok ? <CheckCircle2 size={14} aria-hidden="true" className="mt-px shrink-0 text-success" /> : <XCircle size={14} aria-hidden="true" className="mt-px shrink-0" />}
-                <span>
-                  <span className="sr-only">{i.ok ? t.common.yes : t.common.no}: </span>
-                  {s.ats.items[i.id]} <span className="text-muted tabular">({i.weight})</span>
-                  {!i.ok && i.id === "sections" && ats.missing.length > 0 && <span className="block">{fmt(s.ats.missing, { list: ats.missing.map((k) => SECTION_LABELS[textLocale][k]).join(", ") })}</span>}
-                  {!i.ok && i.id === "fonts" && i.detail?.length ? <span className="block">{i.detail.join(", ")}</span> : null}
-                </span>
-              </li>
-            ))}
-          </ul>
-          <p className="mt-3 text-xs text-muted tabular">{fmt(s.ats.pages, { n: ats.pages })}</p>
-          <p className="text-xs text-muted">{paper === "letter" ? s.ats.paperLetter : s.ats.paperA4}</p>
-        </section>
-
-        {coverage && (
-          <section className="card p-4" aria-labelledby="ats-cov-h">
-            <h2 id="ats-cov-h" className="text-sm font-semibold" style={{ fontFamily: "var(--font-sans)", letterSpacing: 0 }}>{fmt(s.ats.coverage, { title: coverage.title, company: coverage.company })}</h2>
-            {coverage.pct === null ? (
-              <p className="hint mt-1">{s.ats.coverageNone}</p>
+          <fieldset>
+            <legend className="label">{s.accent}</legend>
+            {BLACK.has(v.style.template) ? (
+              <p className="hint">{s.noAccent}</p>
             ) : (
               <>
-                <p className={`mt-1 text-sm font-semibold tabular ${coverage.pct >= 70 ? "text-success" : coverage.pct >= 40 ? "text-saffron" : "text-danger"}`}>{fmt(s.ats.coveragePct, { n: coverage.pct })}</p>
-                <div role="progressbar" aria-label={s.ats.title} aria-valuenow={coverage.pct} aria-valuemin={0} aria-valuemax={100} className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-surface-3">
-                  <div className={`h-full rounded-full ${coverage.pct >= 70 ? "bg-success" : coverage.pct >= 40 ? "bg-saffron" : "bg-danger"}`} style={{ width: `${coverage.pct}%` }} />
-                </div>
-                {coverage.missing.length > 0 && (
-                  <>
-                    <p className="mt-2 text-xs text-ink-2">{fmt(s.ats.coverageMissing, { list: coverage.missing.join(", ") })}</p>
-                    <p className="hint mt-2">{s.ats.coverageHint}</p>
-                  </>
-                )}
-              </>
-            )}
-          </section>
-        )}
-
-        <div className="space-y-2">
-          <button type="button" className="btn btn-primary w-full" onClick={() => window.print()}>
-            <Printer size={16} aria-hidden="true" /> {s.print}
-          </button>
-          <p className="hint">{s.printTip}</p>
-          <div className="grid gap-1.5 pt-1">
-            <a className="btn btn-secondary btn-sm" href={`/api/cv/docx?accent=${hex.slice(1)}&paper=${paper}`} download>
-              <FileText size={14} aria-hidden="true" /> {s.downloadDocx}
-            </a>
-            <button type="button" className="btn btn-secondary btn-sm" onClick={() => download(`CV_${fileBase}.md`, markdown, "text/markdown;charset=utf-8")}>
-              <Download size={14} aria-hidden="true" /> {s.downloadMd}
-            </button>
-            <button type="button" className="btn btn-secondary btn-sm" onClick={() => download(`CV_${fileBase}.txt`, atsPlainText(markdown, textLocale), "text/plain;charset=utf-8")}>
-              <Download size={14} aria-hidden="true" /> {s.ats.downloadTxt}
-            </button>
-          </div>
-        </div>
-        {fromUpload && <p className="rounded-lg bg-saffron-soft p-3 text-sm text-saffron">{s.fromUpload}</p>}
-      </aside>
-
-      <div className="min-w-0 overflow-x-auto">
-        <article
-          aria-label={s.paper}
-          className={`cv-paper cv-${tpl} mx-auto w-full max-w-[210mm] rounded-sm shadow-[var(--shadow-lg)] ring-1 ring-black/5 ${tpl === "modern" ? "" : "px-[7%] py-[6%] sm:px-[14mm] sm:py-[13mm]"}`}
-          style={{ minHeight: "297mm" }}
-        >
-          {tpl === "classic" && (
-            <>
-              <header className="text-center">
-                <h1 className="cv-name text-[22pt] font-bold leading-tight">{name}</h1>
-                {headline.map((h) => (
-                  <p key={h} className="mt-1 text-[10.5pt] font-medium" style={{ color: hex }}>
-                    {inline(h)}
-                  </p>
-                ))}
-                {contact.length > 0 && <p className="mt-1.5 text-[9pt] text-[#4a5160]">{contact.join("  ·  ")}</p>}
-              </header>
-              {doc.sections.map((sec, i) => section(sec, i))}
-            </>
-          )}
-
-          {tpl === "compact" && (
-            <>
-              <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-1 border-b-2 pb-1.5" style={{ borderColor: hex }}>
-                <div>
-                  <h1 className="cv-name text-[17pt] font-bold leading-none">{name}</h1>
-                  {headline.map((h) => (
-                    <p key={h} className="mt-1 text-[9pt] font-medium" style={{ color: hex }}>
-                      {inline(h)}
-                    </p>
+                <div className="flex flex-wrap gap-2">
+                  {DOC_ACCENTS.map((c, i) => (
+                    <label key={c} className="relative -m-1 cursor-pointer p-1" title={s.accentNames[i]}>
+                      <input type="radio" name="accent" className="peer sr-only" checked={v.style.accent === c} onChange={() => style({ accent: c })} />
+                      <span className="sr-only">{s.accentNames[i]}</span>
+                      <span aria-hidden="true" className="block size-7 rounded-full ring-offset-2 ring-offset-[var(--surface)] peer-checked:ring-2 peer-checked:ring-[var(--ink)] peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-[var(--ring)]" style={{ background: c }} />
+                    </label>
                   ))}
                 </div>
-                {contact.length > 0 && (
-                  <ul className="text-right text-[8pt] text-[#4a5160]">
-                    {contact.map((c) => (
-                      <li key={c}>{c}</li>
-                    ))}
-                  </ul>
-                )}
-              </header>
-              {doc.sections.filter((x) => !SIDEBAR_KEYS.has(x.key)).map((sec, i) => section(sec, i, true))}
-              <div className="grid grid-cols-2 gap-x-6">
-                {doc.sections.filter((x) => SIDEBAR_KEYS.has(x.key)).map((sec, i) => section(sec, i, true))}
-              </div>
-            </>
-          )}
+                <p className="hint mt-1">{s.accentNote}</p>
+              </>
+            )}
+          </fieldset>
 
-          {tpl === "ats" && (
-            <>
-              <header>
-                <h1 className="cv-name text-[18pt] font-bold leading-tight">{name}</h1>
-                {headline.map((h) => (
-                  <p key={h} className="mt-1 text-[10.5pt]">
-                    {inline(h)}
-                  </p>
-                ))}
-                {contact.length > 0 && <p className="mt-1 text-[10pt]">{contact.join(" | ")}</p>}
-              </header>
-              {doc.sections.map((sec, i) => section(sec, i))}
-            </>
-          )}
+          <div>
+            <label className="label" htmlFor="cv-font">{s.font}</label>
+            <select id="cv-font" className="input" value={v.style.font} disabled={v.style.template === "ats"} aria-describedby="cv-font-note" onChange={(e) => style({ font: e.target.value as DocStyle["font"] })}>
+              {DOC_FONTS.map((f) => <option key={f} value={f}>{s.fonts[f]}</option>)}
+            </select>
+            <p id="cv-font-note" className="hint mt-1">{v.style.template === "ats" ? s.fontAts : s.fontNotes[v.style.font]}</p>
+          </div>
 
-          {tpl === "modern" && (
-            <div className="cv-grid grid min-h-[297mm] grid-cols-[34%_1fr]">
-              <aside className="cv-side px-[5mm] py-[12mm]">
-                <h1 className="cv-name text-[18pt] font-bold leading-tight" style={{ color: hex }}>
-                  {name}
-                </h1>
-                {headline.map((h) => (
-                  <p key={h} className="mt-1.5 text-[9.2pt] font-medium">
-                    {inline(h)}
-                  </p>
-                ))}
-                {contact.length > 0 && (
-                  <section className="cv-section">
-                    <h2 className="cv-h2">{s.contact}</h2>
-                    <ul className="space-y-0.5 break-words text-[8.6pt]">
-                      {contact.map((c) => (
-                        <li key={c}>{c}</li>
-                      ))}
-                    </ul>
-                  </section>
-                )}
-                {doc.sections.filter((x) => SIDEBAR_KEYS.has(x.key)).map((sec, i) => section(sec, i, true))}
-              </aside>
-              <div className="px-[7mm] py-[12mm]">
-                {doc.sections.filter((x) => !SIDEBAR_KEYS.has(x.key)).map((sec, i) => section(sec, i))}
-              </div>
+          <fieldset>
+            <legend className="label">{s.labels}</legend>
+            <div className="inline-flex rounded-xl border border-line bg-surface-2 p-0.5">
+              {(["fr", "en", "asis"] as const).map((k) => (
+                <label key={k} className="btn btn-sm cursor-pointer !border-0 has-checked:!bg-surface has-checked:!text-ink has-checked:!shadow-[var(--shadow-sm)] text-muted has-focus-visible:outline-2 has-focus-visible:outline-[var(--ring)]">
+                  <input type="radio" name="labels" className="sr-only" checked={v.labels === k} onChange={() => update({ labels: k })} />
+                  {k === "asis" ? s.asIs : k.toUpperCase()}
+                </label>
+              ))}
             </div>
-          )}
-        </article>
+          </fieldset>
+
+          <fieldset>
+            <legend className="label">{s.sections.title}</legend>
+            <p className="hint mb-2">{s.sections.hint}</p>
+            <ol className="space-y-1.5">
+              {sections.map((sec, i) => {
+                const hidden = v.layout.hidden.includes(sec.id);
+                return (
+                  <li
+                    key={sec.id}
+                    draggable
+                    onDragStart={(e) => {
+                      setDragging(sec.id);
+                      e.dataTransfer.effectAllowed = "move";
+                    }}
+                    onDragOver={(e) => e.preventDefault()}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      if (dragging && dragging !== sec.id) moveTo(dragging, i);
+                      setDragging(null);
+                    }}
+                    onDragEnd={() => setDragging(null)}
+                    className={`flex items-center gap-1 rounded-lg border border-line bg-surface p-1 ${dragging === sec.id ? "opacity-50" : ""} ${hidden ? "opacity-60" : ""}`}
+                  >
+                    <GripVertical size={14} aria-hidden="true" className="shrink-0 cursor-grab text-muted" />
+                    <input type="checkbox" className="size-4 shrink-0 accent-[var(--accent)]" checked={!hidden} aria-label={fmt(s.sections.hide, { s: sec.title })}
+                      onChange={(e) => layout({ hidden: e.target.checked ? v.layout.hidden.filter((x) => x !== sec.id) : [...v.layout.hidden, sec.id] })} />
+                    <input className="input !h-8 min-w-0 flex-1 !px-2 text-sm" value={v.layout.rename[sec.id] ?? ""} placeholder={sec.title} aria-label={fmt(s.sections.rename, { s: sec.title })} maxLength={60}
+                      onChange={(e) => {
+                        const rename = { ...v.layout.rename };
+                        if (e.target.value.trim()) rename[sec.id] = e.target.value;
+                        else delete rename[sec.id];
+                        layout({ rename });
+                      }} />
+                    <button type="button" className="btn btn-ghost btn-icon btn-sm" disabled={i === 0} aria-label={fmt(s.sections.up, { s: sec.title })} onClick={() => moveTo(sec.id, i - 1)}><ArrowUp size={14} aria-hidden="true" /></button>
+                    <button type="button" className="btn btn-ghost btn-icon btn-sm" disabled={i === sections.length - 1} aria-label={fmt(s.sections.down, { s: sec.title })} onClick={() => moveTo(sec.id, i + 1)}><ArrowDown size={14} aria-hidden="true" /></button>
+                  </li>
+                );
+              })}
+            </ol>
+            {(v.layout.order.length > 0 || v.layout.hidden.length > 0 || Object.keys(v.layout.rename).length > 0) && (
+              <button type="button" className="btn btn-ghost btn-sm mt-1" onClick={() => update({ layout: EMPTY_LAYOUT })}><RotateCcw size={13} aria-hidden="true" /> {s.sections.reset}</button>
+            )}
+          </fieldset>
+
+          <label className="flex items-start gap-2 text-sm text-ink-2">
+            <input type="checkbox" className="mt-0.5 size-4 accent-[var(--accent)]" checked={v.style.fit} onChange={(e) => style({ fit: e.target.checked })} />
+            {s.fit}
+          </label>
+
+          <div className="space-y-2">
+            <button type="button" className="btn btn-primary w-full" onClick={() => void auto.flush().then(() => window.print())}>
+              <Printer size={16} aria-hidden="true" /> {s.print}
+            </button>
+            <p className="hint">{s.printTip}</p>
+            <div className="grid gap-1.5 pt-1">
+              <a className="btn btn-secondary btn-sm" href={docxHref} download onClick={(e) => {
+                if (auto.status !== "pending" && auto.status !== "saving") return;
+                e.preventDefault();
+                void auto.flush().then(() => (window.location.href = docxHref));
+              }}>
+                <FileText size={14} aria-hidden="true" /> {s.downloadDocx}
+              </a>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => download(`CV_${fileBase}.md`, md, "text/markdown;charset=utf-8")}>
+                <Download size={14} aria-hidden="true" /> {s.downloadMd}
+              </button>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => download(`CV_${fileBase}.txt`, atsPlainText(md, locale), "text/plain;charset=utf-8")}>
+                <Download size={14} aria-hidden="true" /> {s.ats.downloadTxt}
+              </button>
+            </div>
+          </div>
+          {fromUpload && <p className="rounded-lg bg-saffron-soft p-3 text-sm text-saffron">{s.fromUpload}</p>}
+        </aside>
+
+        {/* Preview: the same sheet the PDF prints */}
+        <div className={`min-w-0 print:!block ${pane("preview")}`}>
+          {fitNote && <p className="mb-2 text-xs text-muted no-print" role="status">{fitNote}</p>}
+          <Zoom key={`${hash(md)}|${JSON.stringify(v.style)}`} className="mx-auto max-w-[210mm]">
+            <CvSheet id="cv-main-page" md={md} style={v.style} paper={paper} fonts={fonts} />
+          </Zoom>
+          {v.style.fit && <DocFit key={`${hash(md)}|${JSON.stringify(v.style)}`} steps={steps} paper={paper === "letter" ? "Letter" : "A4"} pageHeightMm={paper === "letter" ? 279.4 : 297} page="#cv-main-page" onFit={onFit} />}
+        </div>
+
+        {/* Checks */}
+        <aside className={`space-y-4 no-print ${pane("checks")}`}>
+          <AtsScore ats={ats} locale={locale} paper={paper} onFix={{ ats: () => style({ template: "ats" }), font: () => style({ font: "carlito" }) }} />
+
+          <section className="card p-4" aria-labelledby="offer-h">
+            <h2 id="offer-h" className="text-sm font-semibold" style={{ fontFamily: "var(--font-sans)", letterSpacing: 0 }}>{s.offer.title}</h2>
+            <label className="sr-only" htmlFor="cv-offer">{s.offer.pick}</label>
+            <select id="cv-offer" className="input mt-2" value={offer?.id ?? ""} onChange={(e) => router.push(e.target.value ? `/app/profile/cv?job=${e.target.value}` : "/app/profile/cv", { scroll: false })}>
+              <option value="">{s.offer.none}</option>
+              {[1, 0].map((applied) => {
+                const group = offers.filter((o) => !!o.applied === !!applied);
+                return group.length ? (
+                  <optgroup key={applied} label={applied ? s.offer.applied : s.offer.recent}>
+                    {group.map((o) => <option key={o.id} value={o.id}>{`${o.title} · ${o.company}`.slice(0, 80)}</option>)}
+                  </optgroup>
+                ) : null;
+              })}
+            </select>
+            {coverage && (
+              <div className="mt-3 text-xs">
+                {coverage.pct === null ? (
+                  <p className="hint">{s.ats.coverageNone}</p>
+                ) : (
+                  <>
+                    <p className={`text-sm font-semibold tabular ${coverage.pct >= 70 ? "text-success" : coverage.pct >= 40 ? "text-saffron" : "text-danger"}`}>{fmt(s.ats.coveragePct, { n: coverage.pct })}</p>
+                    <div role="progressbar" aria-label={s.offer.title} aria-valuenow={coverage.pct} aria-valuemin={0} aria-valuemax={100} className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-surface-3">
+                      <div className={`h-full rounded-full ${coverage.pct >= 70 ? "bg-success" : coverage.pct >= 40 ? "bg-saffron" : "bg-danger"}`} style={{ width: `${coverage.pct}%` }} />
+                    </div>
+                    {coverage.present.length > 0 && <p className="mt-2 text-ink-2">{fmt(s.offer.present, { list: coverage.present.join(", ") })}</p>}
+                    {coverage.missing.length > 0 && <p className="mt-1 text-ink-2">{fmt(s.ats.coverageMissing, { list: coverage.missing.join(", ") })}</p>}
+                    {coverage.overused.length > 0 && <p className="mt-1 text-saffron">{fmt(s.offer.overused, { list: coverage.overused.join(", ") })}</p>}
+                    {coverage.missing.length > 0 && <p className="hint mt-1">{s.ats.coverageHint}</p>}
+                  </>
+                )}
+                <label className="mt-3 flex items-start gap-2 text-sm text-ink-2">
+                  <input type="checkbox" className="mt-0.5 size-4 accent-[var(--accent)]" checked={tailor} onChange={(e) => setTailor(e.target.checked)} />
+                  <span>{s.offer.tailor}<span className="hint block">{s.offer.tailorHint}</span></span>
+                </label>
+                {tailor && offer && (
+                  <button type="button" className="btn btn-secondary btn-sm mt-2" onClick={() => void create({ name: offer.company.slice(0, 40) || offer.title.slice(0, 40), md, layout: EMPTY_LAYOUT, labels: "asis" })}>
+                    <Plus size={14} aria-hidden="true" /> {s.offer.saveVersion}
+                  </button>
+                )}
+              </div>
+            )}
+          </section>
+
+          {v.md.trim() && <FactGate findings={facts} />}
+          <ContentChecks md={md} country={country} />
+          <PdfReadBack md={md} />
+        </aside>
       </div>
     </div>
   );

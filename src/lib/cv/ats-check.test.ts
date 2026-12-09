@@ -67,4 +67,6 @@ test("keyword coverage", () => {
   assert.equal(c.pct, 75);
   assert.deepEqual(c.missing, ["Kubernetes"]);
   assert.equal(keywordCoverage("rien", CV).pct, null);
+  assert.deepEqual(c.overused, []);
+  assert.deepEqual(keywordCoverage("Python", `${CV}\nPython, Python. Python; Python python`).overused, ["Python"]);
 });

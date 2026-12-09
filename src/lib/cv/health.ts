@@ -47,7 +47,7 @@ const ACTION_STEMS = [
   "etabl", "establish", "accelere", "accelerat", "simplifi", "evalu", "mesur", "measur", "detect", "conduct", "condui",
 ];
 
-const startsWithAction = (line: string) => {
+export const startsWithAction = (line: string) => {
   const f = fold(stripBullet(line)).replace(/^[^a-z]+/, "");
   return ACTION_STEMS.some((s) => f.startsWith(s));
 };

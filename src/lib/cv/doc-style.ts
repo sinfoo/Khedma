@@ -54,6 +54,37 @@ export function docStyleVars(s: DocStyle): Record<string, string> {
   return { "--doc-accent": s.accent, "--doc-fs": `${s.size}pt`, "--doc-lh": String(d.lh), "--doc-gap": `${d.gap}pt`, "--doc-font": font };
 }
 
+/** Gallery filters. Stored ids stay the Reactive Resume names; users only ever see the descriptive labels. */
+export const TEMPLATE_TAGS = ["ats", "formal", "modern", "compact"] as const;
+export type TemplateTag = (typeof TEMPLATE_TAGS)[number];
+export const TEMPLATE_INFO: Record<DocTemplate, TemplateTag[]> = {
+  classic: ["ats", "formal"],
+  persian: ["formal"],
+  scizor: ["modern"],
+  kakuna: ["modern"],
+  smeargle: ["modern"],
+  harvard: ["ats", "formal"],
+  engineering: ["ats", "compact"],
+  ats: ["ats", "compact"],
+};
+
+/** The family a parser sees for each font choice (`.tpl-ats` always prints Arial). */
+export const FONT_FAMILY: Record<DocFont, string> = { sans: "Instrument Sans", carlito: "Calibri", tinos: "Times New Roman", serif: "Source Serif 4" };
+export const docFontFamily = (s: Pick<DocStyle, "template" | "font">) => (s.template === "ats" ? "Arial" : FONT_FAMILY[s.font]);
+
+/** The studio's first templates, before it used these: old choices stay meaningful. */
+export const LEGACY_TEMPLATE: Record<string, DocTemplate> = { modern: "scizor", compact: "engineering" };
+
+/** WCAG contrast ratio of a #rrggbb colour against another (white by default). */
+export function contrastRatio(hex: string, bg = "#ffffff"): number {
+  const lum = (h: string) => {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const [a, b] = [lum(hex), lum(bg)].sort((x, y) => y - x);
+  return (a + 0.05) / (b + 0.05);
+}
+
 /** Shrink steps for "fit": denser lines, then narrow margins, then the text 0.5pt at a time down to 9pt. */
 export function fitSteps(s: DocStyle): Record<string, string>[] {
   const steps: Record<string, string>[] = [];
