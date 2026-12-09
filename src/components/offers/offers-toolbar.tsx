@@ -7,7 +7,8 @@ import { useT } from "@/lib/i18n/client";
 import { fmt, sourceName } from "@/lib/i18n/dict";
 import { JOB_TYPES } from "@/lib/types";
 import { REGIONS, REMOTE_CODE, countryByCode, type RegionKey } from "@/lib/geo";
-import { POSTED_DAYS, type Facets } from "@/lib/offers-filter";
+import { POSTED_DAYS, WORK_MODES, type Facets } from "@/lib/offers-filter";
+import { OFFER_LANGS } from "@/lib/sources/classify";
 import { useToast } from "@/components/kit/toast";
 import { Dialog } from "@/components/kit/dialog";
 import { deleteOfferView, saveOfferView } from "@/app/actions/jobs";
@@ -16,7 +17,7 @@ import type { OfferFilters, SavedView } from "@/lib/repo/offers";
 export type SetParams = (patch: Record<string, string | null>) => void;
 const VERDICT_KEYS = ["apply_now", "apply", "maybe", "skip", "none"] as const;
 /** Every filter in the URL. "Clear all" keeps the sort order and the "show expired" switch. */
-export const CLEAR_FILTERS: Record<string, null> = Object.fromEntries(["q", "not", "type", "verdict", "min", "remote", "country", "region", "posted", "deadline", "starred", "tracked", "source", "dup", "archived"].map((k) => [k, null]));
+export const CLEAR_FILTERS: Record<string, null> = Object.fromEntries(["q", "not", "type", "verdict", "min", "remote", "lang", "visa", "expired", "country", "region", "posted", "deadline", "starred", "tracked", "source", "dup", "archived"].map((k) => [k, null]));
 /** Country pills shown before the "+N more" fold. */
 const COUNTRY_FOLD = 6;
 
@@ -114,7 +115,7 @@ function SaveViewButton({ query }: { query: string }) {
 }
 
 export function countActive(f: OfferFilters) {
-  return [f.q, f.not.length, f.types.length, f.verdicts.length, f.min > 0, f.remote, f.deadline, f.starred, f.tracked, f.source, f.dup, f.archived, f.countries.length || f.regions.length, f.posted].filter(Boolean).length;
+  return [f.q, f.not.length, f.types.length, f.verdicts.length, f.min > 0, f.remote, f.langs.length, f.visa, f.expired, f.deadline, f.starred, f.tracked, f.source, f.dup, f.archived, f.countries.length || f.regions.length, f.posted].filter(Boolean).length;
 }
 
 /** One row of controls: search, saved views, sort, layout, a Filters button with a count; active filters as chips; the panel opens below. */
@@ -181,7 +182,7 @@ export function OffersToolbar({
       {label} {n !== undefined && <span className="tabular font-normal opacity-60">{n}</span>}
     </button>
   );
-  const flag = (key: "remote" | "deadline" | "starred" | "dup", on: boolean, label: string) => opt(key, on, label, facets.flag[key] ?? 0, { [key]: on ? null : "1" });
+  const flag = (key: "visa" | "deadline" | "starred" | "dup", on: boolean, label: string) => opt(key, on, label, facets.flag[key] ?? 0, { [key]: on ? null : "1" });
   const group = (label: string, children: React.ReactNode) => (
     <div role="group" aria-label={label} className="flex flex-wrap items-center gap-1.5">
       <span aria-hidden="true" className="eyebrow mr-1 text-[0.72rem]">{label}</span>
@@ -199,7 +200,10 @@ export function OffersToolbar({
     ...f.countries.map((c) => chip(c, countryLabel(c), { country: toggleIn(f.countries, c) })),
     ...f.verdicts.map((v) => chip(v, v === "none" ? o.notEvaluated : t.verdicts[v], { verdict: toggleIn(f.verdicts, v) })),
     ...(f.min ? [chip("min", fmt(L.chipMin, { n: f.min.toFixed(1) }), { min: null })] : []),
-    ...(f.remote ? [chip("remote", o.remoteOnly, { remote: null })] : []),
+    ...(f.remote ? [chip("remote", t.offers2.x.modes[f.remote], { remote: null })] : []),
+    ...f.langs.map((l) => chip(`lang-${l}`, t.offers2.x.langs[l], { lang: toggleIn(f.langs, l) })),
+    ...(f.visa ? [chip("visa", t.offers2.x.visa, { visa: null })] : []),
+    ...(f.expired ? [chip("expired", t.offers2.x.expired, { expired: null })] : []),
     ...(f.deadline ? [chip("deadline", o.hasDeadline, { deadline: null })] : []),
     ...(f.starred ? [chip("starred", o.starred, { starred: null })] : []),
     ...(f.dup ? [chip("dup", o.duplicates, { dup: null })] : []),
@@ -210,7 +214,8 @@ export function OffersToolbar({
 
   return (
     <div className="no-print" role="search" aria-label={o.filters}>
-      <div className="mb-3 flex flex-wrap items-center gap-2.5">
+      {/* Sticky on wide screens, where the row fits on one line; the bulk bar sits right under it. */}
+      <div className="mb-3 flex flex-wrap items-center gap-2.5 xl:sticky xl:top-[60px] xl:z-20 xl:-mx-2 xl:bg-bg/95 xl:px-2 xl:py-1.5 xl:backdrop-blur">
         <div className="relative min-w-0 flex-1 basis-56 sm:max-w-[380px]">
           <Search size={15} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
           <label htmlFor="offers-q" className="sr-only">{o.search}</label>
@@ -246,11 +251,21 @@ export function OffersToolbar({
       </div>
 
       {open && (
+        // A bottom sheet on a phone, over a dimmed list; inline under the toolbar on larger screens.
+        <div aria-hidden="true" className="fixed inset-0 z-40 bg-black/30 sm:hidden" onClick={() => setOpen(false)} />
+      )}
+      {open && (
         <div
           id="offers-filters"
-          className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2.5 rounded-xl border border-line bg-surface px-3.5 py-3 text-sm max-sm:max-h-[60vh] max-sm:overflow-y-auto"
+          className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2.5 rounded-xl border border-line bg-surface px-3.5 py-3 text-sm max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:z-50 max-sm:mb-0 max-sm:max-h-[75vh] max-sm:overflow-y-auto max-sm:rounded-b-none max-sm:pb-6 max-sm:shadow-[var(--shadow)]"
           style={{ animation: "pop .18s ease both" }}
         >
+          <div className="flex w-full items-center justify-between sm:hidden">
+            <span className="font-semibold">{L.filters}</span>
+            <button type="button" className="btn btn-ghost btn-icon btn-sm" aria-label={t.shell2.kit.close} onClick={() => setOpen(false)}>
+              <X size={16} aria-hidden="true" />
+            </button>
+          </div>
           {group(o.type, JOB_TYPES.map((ty) => opt(ty, f.types.includes(ty), t.jobTypes[ty], facets.type[ty] ?? 0, { type: toggleIn(f.types, ty) })))}
           {group(
             o.posted,
@@ -287,11 +302,13 @@ export function OffersToolbar({
                 )}
               </>,
             )}
+          {group(t.offers2.x.mode, WORK_MODES.map((m) => opt(m, f.remote === m, t.offers2.x.modes[m], facets.mode[m] ?? 0, { remote: f.remote === m ? null : m === "remote" ? "1" : m })))}
+          {(facets.lang && Object.keys(facets.lang).length > 0) && group(t.offers2.x.lang, OFFER_LANGS.filter((l) => facets.lang[l] || f.langs.includes(l)).map((l) => opt(l, f.langs.includes(l), t.offers2.x.langs[l], facets.lang[l] ?? 0, { lang: toggleIn(f.langs, l) })))}
           {group(o.verdict, VERDICT_KEYS.map((v) => opt(v, f.verdicts.includes(v), v === "none" ? o.notEvaluated : t.verdicts[v], facets.verdict[v] ?? 0, { verdict: toggleIn(f.verdicts, v) })))}
           {group(
             L.flags,
             <>
-              {flag("remote", f.remote, o.remoteOnly)}
+              {(f.visa || (facets.flag.visa ?? 0) > 0) && flag("visa", f.visa, t.offers2.x.visa)}
               {flag("deadline", f.deadline, o.hasDeadline)}
               {flag("starred", f.starred, o.starred)}
               {flag("dup", f.dup, o.duplicates)}

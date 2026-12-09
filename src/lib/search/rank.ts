@@ -5,6 +5,7 @@ import { countryOf, REMOTE_CODE } from "../geo";
 import { tokenize } from "../recommend/similarity";
 import { dedupeKey } from "../sources/classify";
 import { fold, titleMatch, titleTokens, type Positive } from "./filter";
+import { freshness } from "../offers-filter";
 
 export interface RankContext {
   positives: Positive[];
@@ -80,12 +81,11 @@ export function scoreJob(job: Pick<NewJob, "title" | "company" | "description" |
     why.push("junior");
   }
 
-  // Recency (10).
+  // Recency (10): a decay curve, slower for PFE calls than for jobs, instead of steps at 7 and 30 days.
   const now = ctx.now ?? Date.now();
   if (job.posted_at) {
     const days = Math.max(0, Math.floor((now - new Date(job.posted_at).getTime()) / 86_400_000));
-    if (days <= 7) score += 10;
-    else if (days <= 30) score += 6;
+    score += Math.round(10 * freshness(days, job.type));
     if (days <= 30) why.push(`fresh:${days}`);
   } else score += 3;
 

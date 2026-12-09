@@ -2,8 +2,18 @@
 import { REGIONS, REMOTE_CODE, countryOf, type RegionKey } from "./geo";
 import { compileKeyword, fold as foldPlain } from "./search/filter";
 import { JOB_TYPES, type Evaluation, type JobType } from "./types";
-import { fold } from "./sources/classify";
+import { OFFER_LANGS, fold, type Contract, type OfferLang, type WorkMode } from "./sources/classify";
 import type { EvergreenReason } from "./evergreen";
+
+/**
+ * How fast an offer goes stale, by contract type (half-life in days). PFE calls come in waves (October to February)
+ * and stay open for weeks; job offers are filled faster.
+ */
+// ponytail: fixed half-lives from how boards behave; fit them to time-to-close once outcomes are recorded.
+export const HALF_LIFE: Record<JobType, number> = { pfe: 45, stage: 30, alternance: 30, emploi: 14, freelance: 7 };
+/** 1 for an offer posted today, 0.5 after one half-life of its type, towards 0 after. */
+export const freshness = (days: number, type: JobType) => Math.pow(0.5, Math.max(0, days) / (HALF_LIFE[type] ?? 21));
+export const WORK_MODES: WorkMode[] = ["remote", "hybrid", "onsite"];
 
 export const VERDICTS = ["apply_now", "apply", "maybe", "skip"] as const;
 
@@ -34,7 +44,14 @@ export interface OfferFilters {
   types: JobType[];
   verdicts: VerdictFilter[];
   min: number; // 0 = any, else 1..5
-  remote: boolean;
+  /** Work mode; "remote" is `remote=1` in the URL, as before the hybrid and on-site choices existed. */
+  remote: "" | WorkMode;
+  /** Posting languages, detected from the text. */
+  langs: OfferLang[];
+  /** Only offers abroad whose employer is on a visa sponsor register. */
+  visa: boolean;
+  /** Only offers whose deadline has passed (the "Expired" tab). */
+  expired: boolean;
   countries: string[]; // ISO codes or REMOTE
   /** Region pills; an offer passes when its country is in a picked region or in `countries`. */
   regions: RegionKey[];
@@ -63,13 +80,17 @@ export function parseFilters(p: Params): OfferFilters {
   const sort = get(p, "sort") as Sort;
   const tracked = get(p, "tracked");
   const posted = Number(get(p, "posted")) as PostedDays;
+  const remote = get(p, "remote");
   return {
     q: get(p, "q").slice(0, 100),
     not: [...new Set(get(p, "not").split(",").map((w) => w.trim().toLowerCase().slice(0, 30)).filter(Boolean))].slice(0, 10),
     types: list(get(p, "type"), JOB_TYPES),
     verdicts: list<VerdictFilter>(get(p, "verdict"), [...VERDICTS, "none"]),
     min: Number.isFinite(min) ? Math.min(5, Math.max(0, Math.round(min * 2) / 2)) : 0,
-    remote: get(p, "remote") === "1",
+    remote: remote === "1" ? "remote" : remote === "hybrid" || remote === "onsite" ? remote : "",
+    langs: list(get(p, "lang"), OFFER_LANGS),
+    visa: get(p, "visa") === "1",
+    expired: get(p, "expired") === "1",
     countries: get(p, "country")
       .split(",")
       .map((c) => c.trim().toUpperCase())
@@ -96,7 +117,10 @@ export function filtersToQuery(f: OfferFilters): string {
   if (f.types.length) p.set("type", f.types.join(","));
   if (f.verdicts.length) p.set("verdict", f.verdicts.join(","));
   if (f.min) p.set("min", String(f.min));
-  if (f.remote) p.set("remote", "1");
+  if (f.remote) p.set("remote", f.remote === "remote" ? "1" : f.remote);
+  if (f.langs.length) p.set("lang", f.langs.join(","));
+  if (f.visa) p.set("visa", "1");
+  if (f.expired) p.set("expired", "1");
   if (f.countries.length) p.set("country", f.countries.join(","));
   if (f.regions.length) p.set("region", f.regions.join(","));
   if (f.posted) p.set("posted", String(f.posted));
@@ -134,18 +158,36 @@ export interface OfferRow {
   status: string | null;
   dup: { id: number; title: string; newer: boolean } | null;
   evergreen: EvergreenReason[];
+  // Read-time extras the Offers page adds (absent in the CSV export and older callers).
+  contracts?: Contract[];
+  lang?: OfferLang | null;
+  mode?: WorkMode | null;
+  /** Abroad offer whose employer is on the country's visa sponsor register. */
+  sponsor?: boolean;
+  /** Distinct sites that listed this role (company + title). */
+  sites?: number;
+  /** The evaluation's dimensions, for the score breakdown on hover. */
+  dims?: Pick<Evaluation, "match" | "target" | "growth" | "culture" | "red_flags"> | null;
+  /** -1..1: how much this offer looks like the ones marked "more" (+) or "less" (-) like this. */
+  lean?: number;
+  /** This offer's own "more / less like this" mark. */
+  vote?: 1 | -1 | null;
 }
 
 const today = () => new Date().toLocaleDateString("sv");
 const dkey = (d: string | null) => (!d ? "9" : d.slice(0, 10) < today() ? `8${d}` : `0${d}`);
-const expired = (r: OfferRow) => !!r.deadline && r.deadline.slice(0, 10) < today();
+export const isExpired = (r: Pick<OfferRow, "deadline">) => !!r.deadline && r.deadline.slice(0, 10) < today();
+const expired = isExpired;
+const ageDays = (r: OfferRow) => Math.max(0, (Date.now() - Date.parse(postedDay(r))) / 86_400_000);
 
 /**
  * Best-first rank: live offers before expired ones, then the fit score. A keyword estimate counts half a point less
- * than a real evaluation, so a 4.2 estimate no longer outranks a 4.0 scored by the AI.
+ * than a real evaluation, so a 4.2 estimate no longer outranks a 4.0 scored by the AI. Freshness (decaying by
+ * contract type) and the "more / less like this" lean move offers within about half a point: never past a real gap.
  */
-// ponytail: flat 0.5 discount for estimates; calibrate against outcomes if the ranking still misleads.
-const rank = (r: OfferRow) => (expired(r) ? -10 : 0) + (r.score === null ? -1 : r.score - (r.engine === "heuristic" ? 0.5 : 0));
+// ponytail: flat 0.5 discount for estimates and fixed weights for freshness and lean; calibrate against outcomes.
+const rank = (r: OfferRow) =>
+  (expired(r) ? -10 : 0) + (r.score === null ? -1 : r.score - (r.engine === "heuristic" ? 0.5 : 0)) + 0.3 * freshness(ageDays(r), r.type) + 0.4 * (r.lean ?? 0);
 
 /** Country code of an offer's place (REMOTE for remote-only ones), remembered per location: `countryOf` is regex-heavy. */
 const places = new Map<string, string | null>();
@@ -160,6 +202,9 @@ const dayAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toLocaleDate
 // ponytail: day granularity (boards publish a date, not an hour), so "24 h" means today or yesterday.
 export const postedDay = (r: Pick<OfferRow, "posted_at" | "created_at">) => (r.posted_at || r.created_at).slice(0, 10);
 
+/** Remote, hybrid or on-site: what the posting says, else on-site unless the board flagged the offer remote. */
+export const modeOf = (r: Pick<OfferRow, "remote" | "mode">): WorkMode => (r.mode === "hybrid" ? "hybrid" : r.remote || r.mode === "remote" ? "remote" : "onsite");
+
 /** One test per filter group. A row is listed when every group passes; facet counts leave one group out at a time. */
 function tests(f: OfferFilters) {
   const q = fold(f.q);
@@ -169,9 +214,10 @@ function tests(f: OfferFilters) {
   const since = f.posted ? dayAgo(f.posted) : "";
   const text = (r: OfferRow) => `${r.title} ${r.company} ${r.location} ${r.tags.join(" ")}`;
   // Tracked and starred offers, the archive and "show all" are never trimmed.
-  const keep = (r: OfferRow) => f.all || f.archived || !!r.appId || r.starred;
+  const keep = (r: OfferRow) => f.all || f.archived || f.expired || !!r.appId || r.starred;
   return {
     base: (r: OfferRow) => keep(r) || !expired(r),
+    expired: (r: OfferRow) => !f.expired || expired(r),
     q: (r: OfferRow) => !q || fold(text(r)).includes(q),
     // ponytail: the description is not sent to the list, so exclude words read the same fields as the search box.
     not: (r: OfferRow) => {
@@ -183,7 +229,9 @@ function tests(f: OfferFilters) {
     // "Skip" verdicts stay out of the default list, but picking that verdict by name lists them.
     verdict: (r: OfferRow) => (f.verdicts.length ? f.verdicts.includes(r.verdict ?? "none") : keep(r) || r.verdict !== "skip"),
     min: (r: OfferRow) => !f.min || (r.score ?? 0) >= f.min,
-    remote: (r: OfferRow) => !f.remote || r.remote,
+    remote: (r: OfferRow) => !f.remote || modeOf(r) === f.remote,
+    lang: (r: OfferRow) => !f.langs.length || (!!r.lang && f.langs.includes(r.lang)),
+    visa: (r: OfferRow) => !f.visa || !!r.sponsor,
     place: (r: OfferRow) => !codes.size || codes.has(placeOf(r) ?? ""),
     posted: (r: OfferRow) => !since || postedDay(r) >= since,
     deadline: (r: OfferRow) => !f.deadline || !!r.deadline,
@@ -203,6 +251,8 @@ export interface Facets {
   posted: Counts;
   tracked: Counts;
   source: Counts;
+  mode: Counts;
+  lang: Counts;
   /** On/off filters: how many offers the list would hold with the flag on. */
   flag: Counts;
 }
@@ -213,7 +263,7 @@ export interface Facets {
  */
 export function facetCounts(rows: OfferRow[], f: OfferFilters): Facets {
   const ts = Object.entries(tests(f));
-  const out: Facets = { type: {}, verdict: {}, country: {}, region: {}, posted: {}, tracked: {}, source: {}, flag: {} };
+  const out: Facets = { type: {}, verdict: {}, country: {}, region: {}, posted: {}, tracked: {}, source: {}, mode: {}, lang: {}, flag: {} };
   const inc = (c: Counts, k: string) => (c[k] = (c[k] ?? 0) + 1);
   const days = POSTED_DAYS.map((n) => [String(n), dayAgo(n)] as const);
   for (const r of rows) {
@@ -231,7 +281,11 @@ export function facetCounts(rows: OfferRow[], f: OfferFilters): Facets {
     if (open("posted")) for (const [n, since] of days) if (postedDay(r) >= since) inc(out.posted, n);
     if (open("tracked")) inc(out.tracked, r.appId ? "yes" : "no");
     if (open("source")) inc(out.source, r.source);
-    if (open("remote") && r.remote) inc(out.flag, "remote");
+    if (open("remote")) inc(out.mode, modeOf(r));
+    if (open("lang") && r.lang) inc(out.lang, r.lang);
+    if (open("visa") && r.sponsor) inc(out.flag, "visa");
+    // Expired offers are hidden by default: the "Expired" tab counts them anyway.
+    if ((open("expired") || failed[0] === "base") && expired(r)) inc(out.flag, "expired");
     if (open("deadline") && r.deadline) inc(out.flag, "deadline");
     if (open("starred") && r.starred) inc(out.flag, "starred");
     if (open("dup") && r.dup) inc(out.flag, "dup");

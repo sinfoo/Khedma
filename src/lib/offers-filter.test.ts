@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { applyFilters, facetCounts, filtersToQuery, parseFilters, type OfferRow } from "./offers-filter";
+import { applyFilters, facetCounts, filtersToQuery, freshness, parseFilters, type OfferRow } from "./offers-filter";
 
 const day = (n: number) => new Date(Date.now() - n * 86_400_000).toLocaleDateString("sv");
 const row = (id: number, x: Partial<OfferRow>): OfferRow => ({ id, title: `T${id}`, company: "C", location: "", remote: false, type: "stage", source: "manual", url: "", tags: [], deadline: null, posted_at: null, created_at: `${day(90)} 10:00:00`, archived: false, starred: false, score: null, verdict: null, engine: null, appId: null, status: null, dup: null, evergreen: [], ...x });
@@ -63,4 +63,33 @@ test("facet counts leave their own group out and respect the others", () => {
   assert.deepEqual(d.region, { maghreb: 1, gulf: 1 });
   assert.deepEqual(d.type, { stage: 1 });
   assert.equal(d.flag.remote, undefined, "the remote offer is outside the picked region");
+});
+
+test("work mode, language, visa and expired filters; remote=1 keeps meaning remote", () => {
+  const xs = [
+    row(1, { mode: "hybrid", lang: "fr" }),
+    row(2, { remote: true, lang: "en", sponsor: true }),
+    row(3, { mode: "onsite", lang: "de", deadline: "2020-01-01" }),
+    row(4, {}),
+  ];
+  const run = (q: string) => applyFilters(xs, parseFilters(new URLSearchParams(q))).map((r) => r.id).sort();
+  assert.deepEqual(run("remote=1"), [2]);
+  assert.deepEqual(run("remote=hybrid"), [1]);
+  assert.deepEqual(run("remote=onsite"), [4], "no word about the place = on site; the expired one stays hidden");
+  assert.deepEqual(run("lang=fr,en"), [1, 2]);
+  assert.deepEqual(run("visa=1"), [2]);
+  assert.deepEqual(run("expired=1"), [3]);
+  assert.equal(filtersToQuery(parseFilters(new URLSearchParams("remote=1&lang=ar,xx&visa=1"))), "remote=1&lang=ar&visa=1");
+  const f = facetCounts(xs, parseFilters(new URLSearchParams("")));
+  assert.deepEqual(f.mode, { hybrid: 1, remote: 1, onsite: 1 });
+  assert.equal(f.flag.expired, 1, "the Expired tab counts offers the default list hides");
+});
+
+test("rank: freshness decays by contract type, and the more/less-like-this lean moves ties only", () => {
+  assert.ok(freshness(30, "pfe") > freshness(30, "emploi"), "PFE calls stay fresh longer");
+  assert.equal(freshness(0, "emploi"), 1);
+  const xs = [row(1, { score: 3.5, engine: "claude", posted_at: day(60) }), row(2, { score: 3.5, engine: "claude", posted_at: day(1) }), row(3, { score: 4.5, engine: "claude", posted_at: day(90), lean: -1 })];
+  assert.deepEqual(applyFilters(xs, parseFilters(new URLSearchParams(""))).map((r) => r.id), [3, 2, 1], "a full point still wins over lean and age");
+  const ys = [row(1, { score: 3.5, engine: "claude", lean: -0.5 }), row(2, { score: 3.5, engine: "claude" })];
+  assert.deepEqual(applyFilters(ys, parseFilters(new URLSearchParams(""))).map((r) => r.id), [2, 1]);
 });
