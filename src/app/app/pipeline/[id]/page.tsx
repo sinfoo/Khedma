@@ -58,6 +58,8 @@ import { PdfCheck } from "@/components/pipeline/pdf-check";
 import { HOSTED } from "@/lib/hosted";
 import { OfferCard } from "@/components/pipeline/offer-card";
 import { hasOffer } from "@/lib/apps/offer";
+import { getSent } from "@/lib/apps/sent";
+import { SentCard } from "@/components/pipeline/sent-card";
 
 const TABS = ["overview", "documents", "messages", "interviews", "contacts", "reminders", "timeline"] as const;
 type Tab = (typeof TABS)[number];
@@ -165,6 +167,8 @@ export default async function ApplicationPage({ params, searchParams }: PageProp
         }
       : null;
   const pack = AFTER_TABS.includes(tab) ? getPack(app.id) : null;
+  // Only while it counts as sent: moved back to "To apply", the old snapshot is stale until the next send replaces it.
+  const sentVersion = tab === "documents" && getPack(app.id).submitted_at ? getSent(app.id) : null;
   // The offer itself, for the fact check: naming the employer or the job title is not inventing a fact.
   const offerContext = [job.title, job.company, job.location].join("\n");
   const known = tab === "overview" || tab === "contacts" ? contactsAtCompany(job.company, app.id) : [];
@@ -400,6 +404,7 @@ export default async function ApplicationPage({ params, searchParams }: PageProp
               />
             )}
             <aside className="no-print flex flex-col gap-3.5">
+              {sentVersion && <SentCard sent={doc === "cv" ? sentVersion.cv : sentVersion.letter} current={(doc === "cv" ? app.cv_md : app.cover_letter_md) ?? ""} at={sentVersion.at} t={t} locale={locale} />}
               {(doc === "cv" ? app.cv_md : app.cover_letter_md)?.trim() && <DocStylePanel initial={docStyle} />}
               {doc === "cv" && <AtsPanel t={t} before={hasCv ? atsCheck(job, source.text) : null} after={app.cv_md ? atsCheck(job, app.cv_md) : null} />}
               {/* "Before you send" lists only what comes before sending, so it can be completed. */}

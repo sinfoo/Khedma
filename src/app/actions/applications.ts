@@ -25,6 +25,7 @@ import { listDebriefs } from "@/lib/repo/coach";
 import { classifyReplyAI } from "@/lib/ai/reply";
 import { draftFollowup, isDraftVariant, type FollowupDraft } from "@/lib/ai/cadence";
 import { parseTs } from "@/lib/apps/cadence";
+import { setSent } from "@/lib/apps/sent";
 import { isReplyKind, MAX_REPLY_CHARS, type ReplyResult } from "@/lib/apps/reply";
 import {
   addReminder as repoAddReminder,
@@ -86,13 +87,18 @@ export async function moveApplication(id: number, status: string, sent?: { chann
     const r = applyStageChange(id, status, t.apps2.reminders.autoFollowup);
     if (!r) return fail("notFound");
     // Every way of marking it sent leaves one record: date, form answers as sent, and how it went out when known.
-    if (status === "applied" && !getPack(id).submitted_at)
+    if (status === "applied" && !getPack(id).submitted_at) {
+      const at = new Date().toISOString();
       setPack(id, {
-        submitted_at: new Date().toISOString(),
+        submitted_at: at,
         answers: listAnswers(id).filter((a) => a.answer.trim()).map((a) => ({ question: a.question, answer: a.answer })),
         ...(isChannel(sent?.channel) ? { channel: sent.channel } : {}),
         reference: clamp(sent?.reference ?? "", 120),
       });
+      // The exact CV and letter that went out: later edits for the interview must not rewrite what was sent.
+      const app = getApplication(id)!;
+      setSent(id, { at, cv: app.cv_md ?? "", letter: app.cover_letter_md ?? "" });
+    }
     // Back to "To apply": no longer sent.
     if (status === "evaluated") setPack(id, { submitted_at: null });
     refresh();
