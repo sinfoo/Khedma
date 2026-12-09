@@ -3,7 +3,7 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Columns2, Compass, Eye, FileDown, FileText, Flag, GraduationCap, Import, MapPin, PencilLine, Plus, ScanSearch, Sparkles, Stethoscope, Target, Trash2, UserRound, Wand2 } from "lucide-react";
+import { ArrowRight, Columns2, Compass, Eye, FileDown, FileText, Flag, GraduationCap, Import, ListChecks, MapPin, PencilLine, Plus, ScanSearch, Sparkles, Stethoscope, Target, Trash2, UserRound, Wand2 } from "lucide-react";
 import { useT } from "@/lib/i18n/client";
 import { fmt } from "@/lib/i18n/dict";
 import { useToast } from "@/components/kit/toast";
@@ -219,6 +219,18 @@ export function ProfileEditor({ initial, upload: initialUpload, uploadText: init
               }}
             >
               <FileDown size={13} aria-hidden="true" /> {p2.hero.export}
+            </Link>
+            <Link
+              href="/app/profile/build"
+              className="btn btn-outline btn-sm !h-[34px] pointer-coarse:!h-11"
+              onClick={(e) => {
+                // The builder starts from the saved profile on a first visit.
+                if (auto.status !== "pending" && auto.status !== "saving") return;
+                e.preventDefault();
+                void auto.flush().then((ok) => (ok ? router.push("/app/profile/build") : toast.error(t.common.error, p2.status.error)));
+              }}
+            >
+              <ListChecks size={13} aria-hidden="true" /> {p2.builder.open}
             </Link>
           </div>
         </div>

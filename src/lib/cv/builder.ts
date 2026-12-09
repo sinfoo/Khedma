@@ -450,7 +450,7 @@ export function mergeImport(b: BuilderState, found: Partial<BuilderState>): Buil
   });
 }
 
-/** Every answer the student typed, as one text: what the CV and any AI rewrite must trace back to. */
+/** Every answer the student typed, as one text: what the CV and any online rewrite must trace back to. */
 export function answersText(b: BuilderState): string {
   const vals = (v: unknown): string[] => (typeof v === "string" ? [v] : Array.isArray(v) ? v.flatMap(vals) : v && typeof v === "object" ? Object.values(v).flatMap(vals) : []);
   return vals({ ...b, lastMd: "", template: "", skipped: [] }).filter(Boolean).join("\n");
