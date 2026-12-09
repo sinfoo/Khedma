@@ -216,6 +216,11 @@ export interface ScanResult {
   error?: string;
 }
 
+/** Detail pages already fetched per source run, keyed by the run's `seen` set (shared by its keyword tiers). */
+const detailsUsed = new WeakMap<Set<string>, number>();
+/** Crawl-delay pauses one source run may spend between detail pages. */
+const DETAIL_PAUSE_BUDGET_MS = 60_000;
+
 /** Scan one source: list, dedupe by url, filter, refresh and skip known offers, enrich the new ones with detail pages. */
 export function scanSource(source: { kind: string; handle: string }, profile: Profile, opts: ScanOptions = {}): Promise<ScanResult> {
   const requests = { hits: 0, misses: 0 };
@@ -260,7 +265,11 @@ async function readSource(source: { kind: string; handle: string }, profile: Pro
 
   let out = fresh;
   if (provider.detail && fresh.length) {
-    const cap = opts.maxDetails ?? 20;
+    // The budget covers every query of one source run (its keyword tiers share `seen`), and a slow crawl delay
+    // gets fewer pages: Job Bank's 5 s pause allows 12, not 20 (100 s).
+    const used = detailsUsed.get(seen) ?? 0;
+    const cap = Math.max(0, Math.min(opts.maxDetails ?? 20, provider.detailGapMs ? Math.floor(DETAIL_PAUSE_BUDGET_MS / provider.detailGapMs) : Infinity) - used);
+    detailsUsed.set(seen, used + Math.min(cap, fresh.length));
     // ponytail: detail pages are fetched 3 at a time with a 400 ms gap; raise only if boards allow it.
     const enriched = await mapLimit(fresh.slice(0, cap), provider.detailGapMs ? 1 : 3, async (j) => {
       const d = await provider.detail!(j).catch(() => null);

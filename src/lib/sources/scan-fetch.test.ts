@@ -214,6 +214,24 @@ test("at most three requests run at once on one host, and Stop frees a request w
   await Promise.all(busy);
 });
 
+test("detail pages are budgeted per source run, across its keyword tiers", async () => {
+  let round = 0;
+  const details: string[] = [];
+  route = (url) => {
+    if (/\/postings\?/.test(url)) return json({ totalFound: 2, content: [1, 2].map((n) => ({ id: `${round}${n}`, name: `Stage ${round}${n}` })) });
+    details.push(url);
+    return json({ jobAd: { sections: { jobDescription: { text: "<p>Stage PFE en data</p>" } } } });
+  };
+  const opts = { keepAll: true, maxDetails: 3, seen: new Set<string>() };
+  const first = await scanSource({ kind: "smartrecruiters", handle: "acme" }, profile, opts);
+  assert.deepEqual([details.length, first.jobs.length], [2, 2]);
+  round = 1;
+  clearScanCache();
+  const second = await scanSource({ kind: "smartrecruiters", handle: "acme" }, profile, opts);
+  assert.equal(details.length, 3, "one page left of the budget of 3");
+  assert.equal(second.jobs.length, 2, "offers past the budget are kept without their detail");
+});
+
 test("a second query of the same board counts and returns each offer once, and known offers are refreshed", async () => {
   const seen = new Set<string>();
   route = () => json(gh([1, 2]));
