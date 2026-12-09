@@ -162,7 +162,7 @@ export async function restoreArchived(items: Archived[]): Promise<Result> {
  * applied on the e-mail's date. A company and role already tracked is skipped.
  */
 export async function importConfirmations(items: { company: string; title: string; date: string }[]): Promise<{ ok: boolean; added: number; skipped: number }> {
-  if (!Array.isArray(items) || items.length > 50) return { ok: false, added: 0, skipped: 0 };
+  if (!Array.isArray(items) || items.length > 500) return { ok: false, added: 0, skipped: 0 };
   const key = (company: string, title: string) => `${company}|${title}`.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ");
   const tracked = new Set(listApplications().map((a) => key(a.job.company, a.job.title)));
   const { t } = await getDict();
