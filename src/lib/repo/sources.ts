@@ -570,7 +570,7 @@ export async function runScan(opts: ScanRequest = {}): Promise<ScanRun | null> {
     const missingEnv = missingKeyKinds();
     const plan = opts.ids?.length
       ? planSources(all.filter((s) => opts.ids!.includes(s.id)), keywords, defaultKeywords(profile, cvText))
-      : planSearch({ keywords, countries: places.countries, cities: places.cities, remote: places.remote, enabledSources: all, missingEnv, defaultKeywords: defaultKeywords(profile, cvText) });
+      : planSearch({ keywords, countries: places.countries, cities: places.cities, remote: places.remote, enabledSources: all, missingEnv, defaultKeywords: defaultKeywords(profile, cvText), levels: prefs.levels });
     // Blacklisted employers never run as tracked companies.
     const blocked = prefs.companyBlacklist.map((k) => compileKeyword(k));
     const wanted = opts.keys?.length ? plan.runs.filter((r) => opts.keys!.includes(r.key)) : plan.runs;

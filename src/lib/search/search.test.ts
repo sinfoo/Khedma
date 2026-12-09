@@ -308,3 +308,9 @@ test("user synonyms widen the title filter", () => {
   const syn = normalizePrefs({ synonyms: ["développeur web = intégrateur"] });
   assert.equal(buildFilter({ keywords: ["développeur web"], profile, places, prefs: syn }).decide(job).keep, true);
 });
+test("internships only: boards with an internship listing open on it", () => {
+  const us = planSearch({ keywords: ["react"], countries: ["US"], remote: "no", levels: ["intern"] });
+  assert.equal(us.runs.find((r) => r.kind === "builtin")?.handle, "internship");
+  const both = planSearch({ keywords: ["react"], countries: ["US"], remote: "no", levels: ["intern", "entry"] });
+  assert.equal(both.runs.find((r) => r.kind === "builtin")?.handle, "");
+});

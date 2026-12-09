@@ -71,6 +71,8 @@ export function planSearch(input: {
   missingEnv?: string[];
   /** Used when neither the search nor the saved source has keywords. */
   defaultKeywords?: string[];
+  /** Wanted levels: with internships only, boards with an internship listing open on it instead of their default. */
+  levels?: string[];
 }): SearchPlan {
   const catalog = input.catalog ?? CATALOG;
   const keywords = uniq(input.keywords);
@@ -81,6 +83,8 @@ export function planSearch(input: {
   // Nothing chosen at all = home market; "remote only" = no country boards.
   const targets = chosen.length ? chosen : remoteChip || remote === "only" ? [] : ["TN"];
   const kw = (own?: string[]) => (keywords.length ? keywords : own?.length ? uniq(own) : (input.defaultKeywords ?? []));
+  const internOnly = !!input.levels?.length && input.levels.every((l) => l === "intern");
+  const listing = (e: CatalogEntry) => (internOnly && e.handle.type === "select" ? (e.handle.options.find((o) => /intern/.test(o.value))?.value ?? "") : "");
   const rank = (country: string, company?: boolean) => (company ? 60 : country === "INT" ? 50 : Math.max(0, targets.indexOf(country)));
 
   const runs = new Map<string, PlanRun>();
@@ -101,9 +105,9 @@ export function planSearch(input: {
       if (hit.length) add({ key: `${e.kind}:${handle}`, kind: e.kind as ProviderKind, handle, label: e.name, country: hit[0], keywords: kw() });
     } else if (e.country === "INT") {
       if (REMOTE_BOARDS.has(e.kind) && !wantRemote) continue;
-      add({ key: `${e.kind}:`, kind: e.kind as ProviderKind, handle: "", label: e.name, country: "INT", keywords: kw() });
+      add({ key: `${e.kind}:${listing(e)}`, kind: e.kind as ProviderKind, handle: listing(e), label: e.name, country: "INT", keywords: kw() });
     } else if (targets.includes(e.country)) {
-      add({ key: `${e.kind}:`, kind: e.kind as ProviderKind, handle: "", label: e.name, country: e.country, keywords: kw() });
+      add({ key: `${e.kind}:${listing(e)}`, kind: e.kind as ProviderKind, handle: listing(e), label: e.name, country: e.country, keywords: kw() });
     }
   }
 
