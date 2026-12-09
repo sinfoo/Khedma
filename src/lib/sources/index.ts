@@ -52,7 +52,8 @@ export { DEMO_JOBS } from "./demo";
 export { guessType, extractTags, matchesProfile, matchesKeywords, dedupeKey } from "./classify";
 export { CATALOG, PROVIDER_KINDS, LINK_KINDS, isProviderKind, platformLinks, placeCodes, type ProviderKind, type LinkKind, type CatalogEntry, type CatalogCountry } from "./catalog";
 export { detectAts, detectAtsUrl, detectAtsInHtml, scanCareersPage, type Detected } from "./ats";
-import { COUNTRY_FEEDS, type ProviderKind } from "./catalog";
+import { CATALOG, COUNTRY_FEEDS, type ProviderKind } from "./catalog";
+import { HOSTED } from "../hosted";
 
 /** Public boards verified live on 2026-10-07 (all returned 200 with postings). */
 export const SUGGESTED_SOURCES: Pick<Source, "kind" | "label" | "handle">[] = [
@@ -257,6 +258,7 @@ export function scanSource(source: { kind: string; handle: string }, profile: Pr
 async function readSource(source: { kind: string; handle: string }, profile: Profile, opts: ScanOptions): Promise<ScanResult> {
   const provider = PROVIDERS[source.kind as ProviderKind];
   if (!provider) return { jobs: [], total: 0, matched: 0, known: 0, dropped: {}, error: `Unknown source kind: ${source.kind}` };
+  if (HOSTED && CATALOG.some((c) => c.kind === source.kind && c.localOnly)) return { jobs: [], total: 0, matched: 0, known: 0, dropped: {}, error: "Local only: this board refuses hosted servers" };
   const key = `${source.kind}:${source.handle.trim().toLowerCase()}`;
   const until = streaks.get(key)?.until ?? 0;
   if (until > Date.now()) return { jobs: [], total: 0, matched: 0, known: 0, dropped: {}, error: `Paused after ${FAIL_LIMIT} failed scans in a row, until ${new Date(until).toISOString()}` };

@@ -188,6 +188,7 @@ export default defineMessages({
       interrupted: "the connection was cut",
       unreadable: "the page could not be read",
       paused: "paused for a day after 5 failed scans in a row",
+      localOnly: "this board refuses online servers; scan it from the desktop app",
     },
     historyCols: "Listed: offers the boards showed · New: kept and added to your offers · Duplicates: already in Khedma.",
     stats: {
@@ -351,6 +352,8 @@ export default defineMessages({
     keyNeeded: "Needs a free API key, added in Settings",
     addKey: "Add the key",
     linkOnly: "Khedma cannot read this site (login, JavaScript or bot wall). The button opens its search page with your keywords in a new tab.",
+    localOnly: "This board refuses requests from online servers. The desktop version of Khedma can scan it from your own connection.",
+    localOnlyChip: "Desktop only",
     desc: {
       linkedin: "LinkedIn's public (logged-out) job search, by keywords and location. Unofficial: small requests only, descriptions fetched for a few offers. For your own LinkedIn session, use the clipper below.",
       keejob: "Large Tunisian board (~800 live offers): CDI, SIVP, stages and PFE. Read from its public Markdown index, details included.",
@@ -802,6 +805,7 @@ export default defineMessages({
       interrupted: "la connexion a été coupée",
       unreadable: "la page n'a pas pu être lue",
       paused: "en pause pour un jour après 5 scans en échec d'affilée",
+      localOnly: "ce site refuse les serveurs en ligne ; scannez-le depuis la version de bureau",
     },
     historyCols: "Listées : offres affichées par les sites · Nouvelles : gardées et ajoutées à vos offres · Doublons : déjà dans Khedma.",
     stats: {
@@ -965,6 +969,8 @@ export default defineMessages({
     keyNeeded: "Demande une clé API gratuite, à ajouter dans les Réglages",
     addKey: "Ajouter la clé",
     linkOnly: "Khedma ne peut pas lire ce site (connexion, JavaScript ou barrière anti-robots). Le bouton ouvre sa page de recherche avec vos mots-clés dans un nouvel onglet.",
+    localOnly: "Ce site refuse les requêtes venant de serveurs en ligne. La version de bureau de Khedma peut le scanner depuis votre propre connexion.",
+    localOnlyChip: "Version de bureau",
     desc: {
       linkedin: "Recherche d'offres publique (sans connexion) de LinkedIn, par mots-clés et lieu. Non officiel : requêtes légères, descriptions récupérées pour quelques offres. Pour votre session LinkedIn, utilisez le clipper ci-dessous.",
       keejob: "Grand site tunisien (~800 offres actives) : CDI, SIVP, stages et PFE. Lu via son index Markdown public, détails compris.",

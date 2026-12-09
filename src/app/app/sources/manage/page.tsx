@@ -12,6 +12,7 @@ import { TN_COMPANIES } from "@/lib/recommend/companies";
 import { defaultKeywords, getAutoScan, listRuns, listSourceRows, searchCountries, sourceYield } from "@/lib/repo/sources";
 import { getProfileExtra } from "@/lib/cv/profile-extra";
 import { sourceHealth } from "@/lib/sources/health";
+import { HOSTED } from "@/lib/hosted";
 import { cvForMatching } from "@/lib/repo/offers";
 
 export const generateMetadata = pageTitle("manageSources");
@@ -42,6 +43,7 @@ export default async function ManageSourcesPage() {
             keywords={defaultKeywords(getProfile(), cvForMatching().text)}
             missingEnv={missingKeyKinds()}
             countries={searchCountries(extra.places.countries, rows)}
+            hosted={HOSTED}
           />
         </div>
         <Clipper token={clipToken()} />

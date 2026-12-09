@@ -38,6 +38,8 @@ export interface CatalogEntry {
   keywords: boolean;
   /** Cannot be scanned; only opened in the browser through `searchUrl`. */
   linkOnly?: true;
+  /** The board refuses datacenter addresses: scanned by the desktop app only, never by the hosted server (the daily check-sources run shows which). */
+  localOnly?: true;
   /** Free API key(s), entered in Settings or .env.local (providerKey); Settings lists them from here, and the catalog links there while one is missing. */
   needsEnv?: string[];
   /** Countries the board covers besides `country`: a country search runs it once for the chosen ones (a slug handle gets their codes, "nl,de"). */

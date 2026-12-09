@@ -16,7 +16,7 @@ import { addProviderSource } from "@/app/actions/sources";
 const COUNTRY_ORDER: CatalogCountry[] = [...new Set<CatalogCountry>([...(["TN", "FR", "DE", "CH", "GB", "NL", "AT", "ES", "PT", "SE", "NO", "DK", "FI", "IS", "PL", "CZ", "TR", "MA", "DZ", "LY", "EG", "AE", "SA", "QA", "KW", "OM", "BH", "SN", "CI", "CM", "BE", "LU", "IT", "IE", "RO", "HU", "BG", "GR", "EE", "LV", "LT", "SK", "SI", "HR", "CA", "US", "BR", "MX", "CL", "JP", "KR", "SG", "MY", "IN", "AU", "NZ"] as const), ...CATALOG.map((e) => e.country).filter((c) => c !== "INT"), "INT"])];
 
 /** Provider catalog grouped by country: Tunisian boards first, worldwide boards and feeds last. `missingEnv` = kinds whose API key is not set. */
-export function Catalog({ existing, keywords = [], missingEnv = [], countries, onAdded }: { existing: string[]; keywords?: string[]; missingEnv?: string[]; /** Target countries: their boards and worldwide ones show first, the rest fold away. */ countries?: string[]; onAdded: (id: number, name: string) => void }) {
+export function Catalog({ existing, keywords = [], missingEnv = [], countries, hosted = false, onAdded }: { existing: string[]; keywords?: string[]; missingEnv?: string[]; /** Online Khedma: boards marked localOnly cannot be added. */ hosted?: boolean; /** Target countries: their boards and worldwide ones show first, the rest fold away. */ countries?: string[]; onAdded: (id: number, name: string) => void }) {
   const { t } = useT();
   const s2 = t.sources2;
   const [adding, setAdding] = useState<CatalogEntry | null>(null);
@@ -87,6 +87,7 @@ export function Catalog({ existing, keywords = [], missingEnv = [], countries, o
                   </div>
                   <p className="mt-3 flex-1 text-sm leading-relaxed text-ink-2 [overflow-wrap:anywhere]">{s2.desc[c.kind]}</p>
                   {searchHref && <p className="mt-2 text-xs text-muted">{s2.linkOnly}</p>}
+                  {hosted && c.localOnly && <p className="mt-2 text-xs text-muted">{s2.localOnly}</p>}
                   <div className="mt-4 flex items-center justify-between gap-2">
                     {c.site ? (
                       <a href={c.site} target="_blank" rel="noreferrer" className="inline-flex min-h-6 min-w-0 items-center gap-1 text-xs text-muted hover:text-ink" title={new URL(c.site).hostname.replace(/^www\./, "")}>
@@ -104,6 +105,8 @@ export function Catalog({ existing, keywords = [], missingEnv = [], countries, o
                       <Link href="/app/settings#keys" className="btn btn-secondary btn-sm" aria-label={`${s2.keyNeeded} – ${c.name}`} title={s2.keyNeeded}>
                         <KeyRound size={14} aria-hidden="true" /> {s2.addKey}
                       </Link>
+                    ) : hosted && c.localOnly ? (
+                      <span className="chip">{s2.localOnlyChip}</span>
                     ) : already ? (
                       <span className="chip chip-success">
                         <Check size={12} aria-hidden="true" /> {s2.added}
