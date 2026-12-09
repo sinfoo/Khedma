@@ -586,6 +586,10 @@ html[data-rail] .app-shell > aside .rail-hide { display: none !important; }
 .doc-sheet strong { color: inherit; } /* not the app's --ink: near-white on a dark-theme system */
 .doc-sheet ul { margin: 2pt 0 calc(var(--doc-gap) * 0.7); padding-left: 13pt; }
 .doc-sheet li { margin: 1pt 0; break-inside: avoid; }
+.doc-sheet p, .doc-sheet li { orphans: 2; widows: 2; }
+/* Studio preview scaled to its column; printed at full size. */
+.doc-zoom > .doc-page { min-height: var(--doc-minh, 297mm); transform: scale(var(--zoom, 1)); transform-origin: top left; box-shadow: 0 1px 3px oklch(0 0 0 / 0.12); }
+@media print { .doc-zoom { height: auto !important; overflow: visible !important; } .doc-zoom > .doc-page { transform: none !important; width: auto !important; min-height: 0; box-shadow: none; } }
 .prose-doc.doc-sheet a { color: inherit; text-decoration: none; }
 .tpl-persian h2 { text-align: center; text-transform: uppercase; letter-spacing: 0.04em; }
 .tpl-persian h2 + p { text-align: center; padding-bottom: 6pt; border-bottom: 1pt solid oklch(0.2 0 0); }
