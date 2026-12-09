@@ -228,6 +228,14 @@ export default defineMessages({
     statusRunning: "Scanning…",
     statusQueued: "Waiting",
     progress: "{done} of {total} sources scanned",
+    hiredPost: {
+      title: "Let employers find you: Hacker News “Who wants to be hired?”",
+      lead: "Each month Hacker News opens a thread where candidates post a short reply in this format. Khedma filled it from your profile: edit it, copy it, then reply in the latest thread.",
+      copy: "Copy",
+      copied: "Copied",
+      open: "Open the latest threads",
+      hint: "Hacker News replies are public and stay online: share only what you want employers to see.",
+    },
     clipper: {
       title: "Import from LinkedIn, Glassdoor, Indeed… (your own session)",
       lead: "Sites that need a login cannot be scanned by Khedma. Instead, a one-click bookmarklet reads the job cards visible in your browser and sends them here. No password ever leaves your browser.",
@@ -845,6 +853,14 @@ export default defineMessages({
     statusRunning: "Scan en cours…",
     statusQueued: "En attente",
     progress: "{done} sur {total} sources scannées",
+    hiredPost: {
+      title: "Faites-vous trouver : Hacker News « Who wants to be hired? »",
+      lead: "Chaque mois, Hacker News ouvre un fil où les candidats publient une courte réponse dans ce format (en anglais). Khedma l'a remplie depuis votre profil : modifiez-la, copiez-la, puis répondez dans le dernier fil.",
+      copy: "Copier",
+      copied: "Copié",
+      open: "Ouvrir les derniers fils",
+      hint: "Les réponses sur Hacker News sont publiques et restent en ligne : ne partagez que ce que vous voulez montrer aux employeurs.",
+    },
     clipper: {
       title: "Importer depuis LinkedIn, Glassdoor, Indeed… (votre session)",
       lead: "Les sites qui exigent une connexion ne peuvent pas être scannés par Khedma. À la place, un bookmarklet en un clic lit les offres visibles dans votre navigateur et les envoie ici. Aucun mot de passe ne quitte votre navigateur.",

@@ -13,6 +13,8 @@ import { defaultKeywords, getAutoScan, listRuns, listSourceRows, searchCountries
 import { getProfileExtra } from "@/lib/cv/profile-extra";
 import { sourceHealth } from "@/lib/sources/health";
 import { HOSTED } from "@/lib/hosted";
+import { hiredPost } from "@/lib/sources/hired-post";
+import { HiredPost } from "@/components/sources/hired-post";
 import { cvForMatching } from "@/lib/repo/offers";
 
 export const generateMetadata = pageTitle("manageSources");
@@ -46,6 +48,7 @@ export default async function ManageSourcesPage() {
             hosted={HOSTED}
           />
         </div>
+        <HiredPost post={hiredPost(getProfile(), extra)} />
         <Clipper token={clipToken()} />
         <History runs={runs.slice(0, 8)} />
       </div>
