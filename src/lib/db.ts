@@ -614,6 +614,14 @@ export function lastEventAt(): Map<number, string> {
   return new Map(rows.map((r) => [r.id, r.at]));
 }
 
+/** Status changes of every application, oldest first (the history the funnel and outcome tables read). */
+export function statusEventsByApp(): Map<number, { status: string; at: string }[]> {
+  const rows = db().prepare("SELECT application_id AS id, payload, created_at FROM events WHERE kind = 'status' ORDER BY created_at, id").all() as Row[];
+  const m = new Map<number, { status: string; at: string }[]>();
+  for (const r of rows) m.set(r.id as number, [...(m.get(r.id as number) ?? []), { status: r.payload as string, at: r.created_at as string }]);
+  return m;
+}
+
 // ---------- sources ----------
 export function listSources(): Source[] {
   const rows = db().prepare("SELECT * FROM sources ORDER BY id").all() as Row[];

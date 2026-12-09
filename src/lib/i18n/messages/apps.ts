@@ -616,6 +616,7 @@ export default defineMessages({
       open: "Open",
     },
     more: {
+      byType: "Outcomes by offer type",
       archive: {
         note: "Archived automatically: no reply in 60 days.",
         done: "{n} silent applications archived",
@@ -1247,6 +1248,7 @@ export default defineMessages({
       open: "Ouvrir",
     },
     more: {
+      byType: "Résultats par type d'offre",
       archive: {
         note: "Archivée automatiquement : pas de réponse en 60 jours.",
         done: "{n} candidatures sans réponse archivées",

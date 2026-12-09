@@ -9,6 +9,9 @@ import { CompanyAvatar, EmptyState, PageHeader } from "@/components/kit";
 import { ScoreRing, StateChip, fmtDate, scoreLabel } from "@/components/ui";
 import { PolishFocus } from "@/components/reports/polish";
 import type { JobType } from "@/lib/types";
+import { listApplications, statusEventsByApp } from "@/lib/db";
+import { outcomesBy } from "@/lib/repo/insights";
+import { OutcomesCard } from "@/components/insights/calibration";
 
 export const generateMetadata = pageTitle("reports");
 
@@ -23,6 +26,9 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const isCurrent = week === weekStart(today);
   const date = (s: string | null) => fmtDate(s, locale);
   const o = t.apply2.outcome.outcomes;
+  // Sent, replied and interviewed per offer type (internship, PFE, job...), over every application.
+  const ev = statusEventsByApp();
+  const byType = outcomesBy(listApplications().map((a) => ({ key: a.job.type, h: { status: a.status, applied_at: a.applied_at, events: ev.get(a.id) ?? [] } })));
 
   if (!data.apps.length && !data.digestInput.jobs.length) {
     return (
@@ -144,6 +150,12 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
           </section>
         </aside>
       </div>
+
+      {byType.length > 0 && (
+        <div className="mt-[18px]">
+          <OutcomesCard t={t} id="out-type" title={t.apps2.more.byType} rows={byType} name={(k) => t.jobTypes[k as JobType] ?? k} i={6} />
+        </div>
+      )}
 
       <section className="card mt-[18px] p-[18px] rise" style={{ ["--i" as string]: 7 }} aria-labelledby="hist-h">
         <div className="mb-3 flex items-center justify-between gap-3">
