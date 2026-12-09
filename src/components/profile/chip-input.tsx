@@ -5,10 +5,11 @@ import { Plus, X } from "lucide-react";
 import { useT } from "@/lib/i18n/client";
 import { fmt } from "@/lib/i18n/dict";
 import { addChips } from "./chips";
+import { Combobox } from "@/components/kit/combobox";
 
 /**
  * Tag input: Enter or comma adds, a pasted list is split, Backspace on empty removes the last one.
- * Autocomplete comes from a native <datalist>; optional one-click suggestions below.
+ * Autocomplete comes from a searchable list under the field; optional one-click suggestions below.
  */
 export function ChipInput({
   id,
@@ -65,7 +66,7 @@ export function ChipInput({
       </label>
       {/* The whole box is the field: a tap beside the chips lands in the text input. */}
       <div
-        className="input flex !h-auto min-h-11 cursor-text flex-wrap items-center gap-1.5 !py-1.5 focus-within:outline-2 focus-within:outline-[var(--ring)]"
+        className="input relative flex !h-auto min-h-11 cursor-text flex-wrap items-center gap-1.5 !py-1.5 focus-within:outline-2 focus-within:outline-[var(--ring)]"
         onClick={(e) => e.target === e.currentTarget && input.current?.focus()}
       >
         {values.length > 0 && (
@@ -89,24 +90,17 @@ export function ChipInput({
             ))}
           </ul>
         )}
-        <input
-          ref={input}
+        <Combobox
+          inputRef={input}
           id={id}
-          list={suggestions.length ? `${id}-list` : undefined}
+          options={open}
+          onPick={add}
           className="min-w-[8rem] flex-1 bg-transparent py-1 outline-none"
           value={draft}
           placeholder={values.length ? undefined : placeholder}
           aria-describedby={hint ? `${id}-hint` : undefined}
-          autoComplete="off"
           enterKeyHint="done"
-          onChange={(e) => {
-            const v = e.target.value;
-            // Picking from the datalist fills the whole value: add it immediately.
-            const kind = (e.nativeEvent as InputEvent).inputType;
-            if ((kind === undefined || kind === "insertReplacementText") && suggestions.includes(v)) add(v);
-            else if (/[,;]$/.test(v)) add(v);
-            else setDraft(v);
-          }}
+          onChange={(v) => (/[,;]$/.test(v) ? add(v) : setDraft(v))}
           onPaste={(e) => {
             // A pasted list becomes chips at once; a one-line field would glue its lines together.
             const text = e.clipboardData.getData("text");
@@ -127,13 +121,6 @@ export function ChipInput({
           }}
           onBlur={() => draft.trim() && add(draft)}
         />
-        {suggestions.length > 0 && (
-          <datalist id={`${id}-list`}>
-            {open.map((s) => (
-              <option key={s} value={s} />
-            ))}
-          </datalist>
-        )}
       </div>
       <span className="sr-only" role="status">
         {said}
