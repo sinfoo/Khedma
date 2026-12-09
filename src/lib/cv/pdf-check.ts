@@ -1,5 +1,6 @@
 // What an ATS reads from the PDF Khedma actually sends. Checks the text layer of the rendered file, not the
 // markdown it came from. Rules after Awesome-CV's check_pdfs.py and Resume-Matcher's round-trip check (ideas only).
+import { toPlainText } from "./sectionize";
 
 export type PdfIssue =
   | { kind: "empty-page"; page: number }
@@ -10,6 +11,20 @@ export type PdfIssue =
 
 const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ");
 const digits = (s: string) => s.replace(/\D/g, "");
+
+const words = (s: string) => fold(s).split(/[^\p{L}\p{N}]+/u).filter((w) => w.length >= 3);
+
+/** Lines of the CV whose words the PDF's text layer lost (under 80% found): what an ATS would not read. */
+export function pdfMissingLines(md: string, pdfText: string): string[] {
+  const have = new Set(words(pdfText));
+  return toPlainText(md)
+    .split("\n")
+    .map((l) => l.replace(/^- /, "").trim())
+    .filter((l) => {
+      const w = words(l);
+      return w.length >= 2 && w.filter((x) => have.has(x)).length < w.length * 0.8;
+    });
+}
 
 /** Issues found in the extracted pages; `expect` holds what must be readable (empty strings are skipped). */
 export function checkPdfText(pages: string[], expect: { name: string; email: string; phone: string; maxPages: number }): PdfIssue[] {
