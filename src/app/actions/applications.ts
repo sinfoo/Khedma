@@ -3,7 +3,8 @@
 import { HOSTED } from "@/lib/hosted";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { getApplication, getJob, getProfile, updateApplication } from "@/lib/db";
+import { ensureApplication, getApplication, getJob, getProfile, listApplications, updateApplication, upsertJob } from "@/lib/db";
+import { extractTags, guessType } from "@/lib/sources";
 import { prepareInterview } from "@/lib/ai";
 import { postingLocale } from "@/lib/ai/heuristic";
 import { docFacts } from "@/lib/apply/doc-facts";
@@ -25,6 +26,8 @@ import { listDebriefs } from "@/lib/repo/coach";
 import { classifyReplyAI } from "@/lib/ai/reply";
 import { draftFollowup, isDraftVariant, type FollowupDraft } from "@/lib/ai/cadence";
 import { parseTs } from "@/lib/apps/cadence";
+import { setSent } from "@/lib/apps/sent";
+import { markKept, staleApplications } from "@/lib/apps/stale";
 import { isReplyKind, MAX_REPLY_CHARS, type ReplyResult } from "@/lib/apps/reply";
 import {
   addReminder as repoAddReminder,
@@ -86,13 +89,18 @@ export async function moveApplication(id: number, status: string, sent?: { chann
     const r = applyStageChange(id, status, t.apps2.reminders.autoFollowup);
     if (!r) return fail("notFound");
     // Every way of marking it sent leaves one record: date, form answers as sent, and how it went out when known.
-    if (status === "applied" && !getPack(id).submitted_at)
+    if (status === "applied" && !getPack(id).submitted_at) {
+      const at = new Date().toISOString();
       setPack(id, {
-        submitted_at: new Date().toISOString(),
+        submitted_at: at,
         answers: listAnswers(id).filter((a) => a.answer.trim()).map((a) => ({ question: a.question, answer: a.answer })),
         ...(isChannel(sent?.channel) ? { channel: sent.channel } : {}),
         reference: clamp(sent?.reference ?? "", 120),
       });
+      // The exact CV and letter that went out: later edits for the interview must not rewrite what was sent.
+      const app = getApplication(id)!;
+      setSent(id, { at, cv: app.cv_md ?? "", letter: app.cover_letter_md ?? "" });
+    }
     // Back to "To apply": no longer sent.
     if (status === "evaluated") setPack(id, { submitted_at: null });
     refresh();
@@ -118,6 +126,73 @@ export async function undoMove(id: number, s: MoveSnapshot): Promise<Result> {
   if (s.status === "evaluated") setPack(id, { submitted_at: null });
   refresh();
   return { ok: true };
+}
+
+// ---------- automatic archive ----------
+export type Archived = { id: number; snapshot: MoveSnapshot };
+
+/** Sent 60+ days ago, no reply, nothing planned: moved to "Discarded", each with its undo snapshot. */
+export async function archiveStale(): Promise<Result<{ archived: Archived[] }>> {
+  const { t } = await getDict();
+  const archived: Archived[] = [];
+  for (const id of staleApplications()) {
+    const r = applyStageChange(id, "discarded", t.apps2.reminders.autoFollowup);
+    if (!r) continue;
+    // The note goes with the move: Undo deletes both.
+    r.snapshot.eventIds.push(logEvent(id, "note", t.apps2.more.archive.note));
+    archived.push({ id, snapshot: r.snapshot });
+  }
+  if (archived.length) refresh();
+  return { ok: true, archived };
+}
+
+/** Undo of the automatic archive: back to "Sent", and left alone for another 60 days. */
+export async function restoreArchived(items: Archived[]): Promise<Result> {
+  if (!Array.isArray(items) || items.length > 200) return fail("invalid");
+  for (const x of items) {
+    const r = await undoMove(x?.id, x?.snapshot);
+    if (!r.ok) return r;
+  }
+  markKept(items.map((x) => x.id));
+  return { ok: true };
+}
+
+/**
+ * Applications found as confirmations in a mailbox export: each becomes an offer plus an application marked
+ * applied on the e-mail's date. A company and role already tracked is skipped.
+ */
+export async function importConfirmations(items: { company: string; title: string; date: string }[]): Promise<{ ok: boolean; added: number; skipped: number }> {
+  if (!Array.isArray(items) || items.length > 500) return { ok: false, added: 0, skipped: 0 };
+  const key = (company: string, title: string) => `${company}|${title}`.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ");
+  const tracked = new Set(listApplications().map((a) => key(a.job.company, a.job.title)));
+  const { t } = await getDict();
+  let added = 0;
+  for (const x of items) {
+    const company = clamp(String(x?.company ?? "").trim(), 120);
+    const title = clamp(String(x?.title ?? "").trim(), 160) || t.apps2.more.mbox.untitled;
+    const at = Date.parse(String(x?.date ?? ""));
+    if (!company || !Number.isFinite(at) || tracked.has(key(company, title))) continue;
+    tracked.add(key(company, title));
+    const { id: jobId } = upsertJob({
+      title,
+      company,
+      location: "",
+      remote: false,
+      url: `manual://${encodeURIComponent(company)}/${encodeURIComponent(title)}/${at}`,
+      source: "manual",
+      type: guessType(title, ""),
+      description: "",
+      tags: extractTags(title, ""),
+      posted_at: null,
+      deadline: null,
+    });
+    const app = ensureApplication(jobId);
+    updateApplication(app.id, { status: "applied", applied_at: new Date(at).toISOString() });
+    logEvent(app.id, "status", "applied");
+    added++;
+  }
+  revalidatePath("/app", "layout");
+  return { ok: true, added, skipped: items.length - added };
 }
 
 // ---------- overview ----------

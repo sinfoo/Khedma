@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { BANK, TRACKS, type BankQuestion } from "./bank";
+import { BANK, STACKS, TRACKS, type BankQuestion } from "./bank";
 import {
   aggregate,
   inferTrack,
@@ -213,4 +213,12 @@ test("transcript: labelled, Q/A and named speakers", () => {
   assert.equal(b.length, 2);
   assert.equal(b[1].answer, "Dès juin.");
   assert.equal(parseTranscript("Q: unanswered").length, 0);
+});
+
+test("stack drills: each stack has at least five technical questions", () => {
+  for (const [stack, has] of Object.entries(STACKS)) {
+    const qs = BANK.filter((q) => has(q.id));
+    assert.ok(qs.length >= 5, stack);
+    assert.ok(qs.every((q) => q.type === "technical"), stack);
+  }
 });

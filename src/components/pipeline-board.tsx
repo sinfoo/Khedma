@@ -24,11 +24,15 @@ export interface BoardItem {
   updated_at: string;
   stageDays: number;
   next_action_at: string | null;
+  /** Title of the earliest open reminder: what the next action is. */
+  nextTitle: string | null;
   overdue: boolean;
   interviewAt: string | null;
   contacts: number;
   url: string;
   location: string;
+  /** ISO code guessed from the location (geo.countryOf), "REMOTE", or null. */
+  country: string | null;
   source: string;
   cadence: CadenceView | null;
   /** The offer's deadline, and whether the tailored CV and letter exist (cards still to send). */
@@ -42,6 +46,10 @@ const ORDER: AppState[] = [...ACTIVE, ...CLOSED];
 /** Cards shown per column before "Show more": a long "To apply" list must not bury the other stages. */
 const CAP = 5;
 type SortKey = "stage" | "score" | "updated" | "next";
+/** Minimum days in the current stage for the "stage age" filter. */
+const AGES = [7, 14, 30] as const;
+/** A follow-up is due: the cadence says so, or the next action date has passed. */
+export const followupDue = (x: Pick<BoardItem, "cadence" | "overdue">) => x.overdue || x.cadence?.urgency === "urgent" || x.cadence?.urgency === "overdue";
 
 const DOT: Record<AppState, string> = {
   evaluated: "var(--line-strong)",
@@ -67,6 +75,18 @@ export function PipelineBoard({ items, initialView }: { items: BoardItem[]; init
   const { move, node } = useStageMove((id, status) => setOpt({ id, status }));
   const [view, setView] = useState(initialView);
   const [q, setQ] = useState("");
+  const [fType, setFType] = useState("");
+  const [fCountry, setFCountry] = useState("");
+  const [fAge, setFAge] = useState(0);
+  const [dueOnly, setDueOnly] = useState(false);
+  const filtering = !!(q || fType || fCountry || fAge || dueOnly);
+  const regionName = useMemo(() => {
+    const dn = new Intl.DisplayNames([locale], { type: "region" });
+    return (c: string) => (c === "REMOTE" ? b.remote : (dn.of(c) ?? c));
+  }, [locale, b.remote]);
+  const types = useMemo(() => [...new Set(items.map((x) => x.type))], [items]);
+  const countries = useMemo(() => [...new Set(items.map((x) => x.country).filter((c): c is string => !!c))].sort((a, c) => regionName(a).localeCompare(regionName(c), locale)), [items, regionName, locale]);
+  const dueCount = useMemo(() => opt.filter(followupDue).length, [opt]);
   const [showClosed, setShowClosed] = useState(false);
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: "updated", dir: -1 });
   const [grab, setGrab] = useState<{ id: number; target: AppState } | null>(null);
@@ -85,8 +105,22 @@ export function PipelineBoard({ items, initialView }: { items: BoardItem[]; init
 
   const filtered = useMemo(() => {
     const needle = fold(q.trim());
-    return opt.filter((x) => !needle || fold(`${x.title} ${x.company}`).includes(needle));
-  }, [opt, q]);
+    return opt.filter(
+      (x) =>
+        (!needle || fold(`${x.title} ${x.company}`).includes(needle)) &&
+        (!fType || x.type === fType) &&
+        (!fCountry || x.country === fCountry) &&
+        (!fAge || x.stageDays >= fAge) &&
+        (!dueOnly || followupDue(x)),
+    );
+  }, [opt, q, fType, fCountry, fAge, dueOnly]);
+  const clearAll = () => {
+    setQ("");
+    setFType("");
+    setFCountry("");
+    setFAge(0);
+    setDueOnly(false);
+  };
 
   const switchView = (v: "board" | "table") => {
     setView(v);
@@ -155,7 +189,7 @@ export function PipelineBoard({ items, initialView }: { items: BoardItem[]; init
     const nextLine = item.interviewAt
       ? { icon: <Mic size={12} aria-hidden="true" />, text: fmt(b.interviewOn, { date: shortDate(item.interviewAt, locale) }), color: "var(--saffron)" }
       : item.next_action_at
-        ? { icon: <CalendarClock size={12} aria-hidden="true" />, text: shortDate(item.next_action_at, locale), color: item.overdue ? "var(--danger)" : "var(--ink-2)" }
+        ? { icon: <CalendarClock size={12} aria-hidden="true" />, text: item.nextTitle ? `${item.nextTitle} · ${shortDate(item.next_action_at, locale)}` : shortDate(item.next_action_at, locale), color: item.overdue ? "var(--danger)" : "var(--ink-2)" }
         : null;
     return (
       <li
@@ -251,7 +285,7 @@ export function PipelineBoard({ items, initialView }: { items: BoardItem[]; init
     // Dated cards first, then the best fit, then the newest: the five on show are the five to act on. Saving a note moves nothing.
     const col = filtered.filter((x) => x.status === state).sort((a, c) => due(a).localeCompare(due(c)) || (c.score ?? 0) - (a.score ?? 0) || c.id - a.id);
     const hot = dragOver === state || (grab && grab.target === state);
-    const all = !!q || openCols.includes(state);
+    const all = filtering || openCols.includes(state);
     // A card just moved or picked up stays in sight, past the cap or not.
     const shown = all ? col : col.filter((x, i) => i < CAP || x.id === focusId || x.id === grab?.id);
     // Side by side from 1024 px: busy columns share the width, empty ones shrink to a narrow drop target. Below, the stages stack.
@@ -278,7 +312,7 @@ export function PipelineBoard({ items, initialView }: { items: BoardItem[]; init
           // Stacked, an empty stage is its one-line header; in a row it keeps a box to drop on.
           <p className="rounded-[10px] border border-dashed border-line px-2 py-4 text-center text-[0.72rem] text-muted max-lg:hidden">{b.emptyCol}</p>
         )}
-        {!q && col.length > CAP && (
+        {!filtering && col.length > CAP && (
           <button
             type="button"
             className="btn btn-ghost btn-sm w-full"
@@ -338,11 +372,40 @@ export function PipelineBoard({ items, initialView }: { items: BoardItem[]; init
           </button>
         )}
       </div>
+      {/* Narrow the board: offer type, country, how long it has sat in its stage, and the follow-ups due today. */}
+      <div className="mb-3 flex flex-wrap items-center gap-2 text-sm" role="group" aria-label={b.filters}>
+        <button
+          type="button"
+          className={`chip min-h-8 !px-3 ${dueOnly ? "chip-saffron" : dueCount ? "" : "text-muted"}`}
+          aria-pressed={dueOnly}
+          disabled={!dueCount && !dueOnly}
+          onClick={() => setDueOnly((v) => !v)}
+        >
+          {fmt(b.dueFollowups, { n: dueCount })}
+        </button>
+        {types.length > 1 && (
+          <select aria-label={b.typeFilter} className="input !h-8 !w-auto !py-0 text-sm" value={fType} onChange={(e) => setFType(e.target.value)}>
+            <option value="">{b.allTypes}</option>
+            {types.map((ty) => <option key={ty} value={ty}>{t.jobTypes[ty]}</option>)}
+          </select>
+        )}
+        {countries.length > 1 && (
+          <select aria-label={b.countryFilter} className="input !h-8 !w-auto !py-0 text-sm" value={fCountry} onChange={(e) => setFCountry(e.target.value)}>
+            <option value="">{b.allCountries}</option>
+            {countries.map((c) => <option key={c} value={c}>{regionName(c)}</option>)}
+          </select>
+        )}
+        <select aria-label={b.ageFilter} className="input !h-8 !w-auto !py-0 text-sm" value={fAge} onChange={(e) => setFAge(Number(e.target.value))}>
+          <option value={0}>{b.anyAge}</option>
+          {AGES.map((n) => <option key={n} value={n}>{fmt(b.ageAtLeast, { n })}</option>)}
+        </select>
+        {filtering && <button type="button" className="btn btn-ghost btn-sm" onClick={clearAll}>{b.clearFilters}</button>}
+      </div>
 
-      {q && filtered.length === 0 ? (
+      {filtering && filtered.length === 0 ? (
         <div className="card p-8 text-center">
           <p className="text-ink-2">{b.noMatch}</p>
-          <button type="button" className="btn btn-outline btn-sm mt-4" onClick={() => setQ("")}>{b.clearFilters}</button>
+          <button type="button" className="btn btn-outline btn-sm mt-4" onClick={clearAll}>{b.clearFilters}</button>
         </div>
       ) : view === "board" ? (
         <>

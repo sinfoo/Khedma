@@ -9,6 +9,7 @@ import { INTERVIEW_KINDS, type AppState, type Interview } from "@/lib/types";
 import { moveApplication, saveInterview, undoMove } from "@/app/actions/applications";
 import { logOutcome } from "@/app/actions/apply";
 import { useRun } from "./use-run";
+import { INTERVIEW_ZONES, convertWall } from "@/lib/apps/tz";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 /** Tomorrow 10:00, local, as a datetime-local value. */
@@ -59,12 +60,17 @@ export function InterviewDialog({
         onSubmit={(e) => {
           e.preventDefault();
           const fd = new FormData(e.currentTarget);
+          const wall = String(fd.get("starts_at") ?? "");
+          // Given in the interviewer's zone: stored on the student's own clock, the original kept in the notes.
+          const zone = String(fd.get("zone") ?? "");
+          const notes = String(fd.get("notes") ?? "");
           const f = {
-            starts_at: String(fd.get("starts_at") ?? ""),
+            starts_at: zone && wall ? convertWall(wall, zone) : wall,
             duration_min: Number(fd.get("duration_min") ?? 45),
             kind: String(fd.get("kind") ?? "technical"),
             location: String(fd.get("location") ?? ""),
-            notes: String(fd.get("notes") ?? ""),
+            notes: zone && wall ? `${fmt(a.zoneNote, { time: wall.replace("T", " "), zone })}
+${notes}`.trim() : notes,
             outcome: String(fd.get("outcome") ?? ""),
           };
           run(() => saveInterview(appId, f, initial.id), a.saved, onClose);
@@ -73,6 +79,15 @@ export function InterviewDialog({
         <div>
           <label className="label" htmlFor={`${formId}-when`}>{a.when}</label>
           <input id={`${formId}-when`} name="starts_at" type="datetime-local" required className="input" defaultValue={initial.starts_at} />
+        </div>
+        <div>
+          <label className="label" htmlFor={`${formId}-zone`}>{a.zone}</label>
+          <select id={`${formId}-zone`} name="zone" className="input" defaultValue="">
+            <option value="">{a.zoneMine}</option>
+            {INTERVIEW_ZONES.map((z) => (
+              <option key={z} value={z}>{z.split("/")[1].replace("_", " ")}</option>
+            ))}
+          </select>
         </div>
         <div>
           <label className="label" htmlFor={`${formId}-dur`}>{a.duration}</label>

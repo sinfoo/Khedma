@@ -12,7 +12,8 @@ import { todayYmd } from "@/lib/bourses/deadline";
 import { FEEDS } from "@/lib/bourses/feeds";
 import { TRACK_STATUSES, type Bourse, type Tracking } from "@/lib/bourses/model";
 import { SORTS, evaluate, facets, rank, sortRanked, type Ranked, type Sort } from "@/lib/bourses/rank";
-import { allBourses, lastCriteria, listTracking, scanState } from "@/lib/bourses/store";
+import { allBourses, lastCriteria, listTracking, newCallAlerts, scanState } from "@/lib/bourses/store";
+import { dismissNewCalls } from "./actions";
 import { EmptyState, LinkTabs, PageHeader } from "@/components/kit";
 import { BourseCard, MatchRing, hostText } from "@/components/bourses/bourse-card";
 import { CriteriaBar, type Option } from "@/components/bourses/criteria-bar";
@@ -59,9 +60,31 @@ export default async function BoursesPage({ searchParams }: { searchParams: Prom
     return `/app/bourses?${p}`;
   };
 
+  const alerts = newCallAlerts(today);
   const header = (
     <>
       <PageHeader title={m.title} lead={m.lead} />
+      {alerts.length > 0 && (
+        <section className="card mb-4 border-saffron p-4 text-sm" aria-labelledby="new-calls-h">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <h2 id="new-calls-h" className="card-title text-[0.95rem]">{m.more.newCalls}</h2>
+              <p className="mt-0.5 text-muted">{m.more.newCallsLead}</p>
+            </div>
+            <form action={dismissNewCalls}>
+              <button type="submit" className="btn btn-ghost btn-sm">{m.more.dismiss}</button>
+            </form>
+          </div>
+          <ul className="mt-2 grid gap-1">
+            {alerts.map(({ program, call }) => (
+              <li key={call.id}>
+                <Link href={`/app/bourses/${call.id}`} className="font-semibold text-accent-text underline-offset-2 hover:underline">{call.name}</Link>
+                <span className="text-muted"> · {program.name}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <LinkTabs
         label={m.tabs.label}
         current={tab}
@@ -233,6 +256,7 @@ function Mine({ t, locale, tracking, all, criteria, today, searchHref }: { t: Di
     <>
       <div className="mb-5 flex flex-wrap items-center gap-3">
         <p className="max-w-2xl flex-1 basis-64 text-sm text-muted">{m.mine.lead}</p>
+        {tracking.length >= 2 && <Link href="/app/bourses/compare" className="btn">{m.more.compareMine}</Link>}
         <a href="/api/bourses/export" className="btn">{m.mine.csv}</a>
       </div>
       <div className="grid gap-6">

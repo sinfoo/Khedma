@@ -9,9 +9,11 @@ import { fmt, type Dict } from "@/lib/i18n/dict";
 import { getProfile, listJobs } from "@/lib/db";
 import { skillMatrix } from "@/lib/repo/insights";
 import { getEngine } from "@/lib/ai";
-import { catalogCounts, refreshCatalog, refreshState, searchCourses, staleSources } from "@/lib/learn/store";
+import { catalogCounts, coursesMatching, myCourses, refreshCatalog, refreshState, searchCourses, staleSources } from "@/lib/learn/store";
+import { ROLE_PATHS, pathsForRoles, titleHas } from "@/lib/learn/paths";
+import { CopyCvLine } from "@/components/learn/progress";
 import { aiRankCourses, learningPaths, recommendCourses } from "@/lib/learn/recommend";
-import { FIELD_KEYS, type FieldKey } from "@/lib/learn/model";
+import { FIELD_KEYS, LEVELS, type CourseLevel, type FieldKey } from "@/lib/learn/model";
 import { DIRECTORY, SOURCE_NAMES, providerLink } from "@/lib/learn/directory";
 import { CourseCard } from "@/components/learn/course-card";
 import { FIELD_STYLE, fieldStyle, hueVar } from "@/components/learn/field-style";
@@ -36,17 +38,20 @@ export default async function LearnPage({ searchParams }: PageProps<"/app/learn"
   const lang = /^[a-z]{2}$/.test(one(sp.lang)) ? one(sp.lang) : null;
   const source = one(sp.source) in SOURCE_NAMES ? one(sp.source) : null;
   const maxHours = ["5", "20", "60"].includes(one(sp.hours)) ? Number(one(sp.hours)) : null;
+  const level = LEVELS.includes(one(sp.level) as CourseLevel) ? (one(sp.level) as CourseLevel) : null;
+  const mine = myCourses();
+  const statusOf = new Map(mine.map((c) => [c.url, c.status]));
   const shown = Math.min(Math.max(Number(one(sp.n)) || PAGE, PAGE), 240);
 
   const counts = catalogCounts();
   const state = refreshState();
   // The catalogs load on first visit and refresh weekly, after the page is sent so it never waits on them.
   if (!state.running && !process.env.KHEDMA_NO_LEARN_REFRESH && staleSources().length) after(() => refreshCatalog().catch(() => {}));
-  const res = searchCourses({ q, field, price, lang, source, maxHours, limit: shown });
-  const filtered = !!(q || field || price || lang || source || maxHours);
+  const res = searchCourses({ q, field, price, lang, source, maxHours, level, limit: shown });
+  const filtered = !!(q || field || price || lang || source || maxHours || level);
   const qs = (patch: Record<string, string | null>) => {
     const p = new URLSearchParams();
-    const cur: Record<string, string | null> = { q: q || null, field, price, lang, source, hours: maxHours ? String(maxHours) : null, ...patch };
+    const cur: Record<string, string | null> = { q: q || null, field, price, lang, source, hours: maxHours ? String(maxHours) : null, level, ...patch };
     for (const [k, v] of Object.entries(cur)) if (v) p.set(k, v);
     const s = p.toString();
     return s ? `/app/learn?${s}` : "/app/learn";
@@ -84,9 +89,33 @@ export default async function LearnPage({ searchParams }: PageProps<"/app/learn"
         )}
       </div>
 
+      {mine.length > 0 && (
+        <section className="mb-8" aria-labelledby="mine-h">
+          <div className="flex flex-wrap items-end justify-between gap-2">
+            <div>
+              <h2 id="mine-h" className="text-[1.25rem] tracking-[-0.015em]">{m.mine.title}</h2>
+              <p className="mt-1 text-sm text-muted">{m.mine.lead}</p>
+            </div>
+            <Link href="/app/profile/cv" className="btn btn-outline btn-sm">{m.mine.cvLink}</Link>
+          </div>
+          <ul className="mt-3 grid gap-2">
+            {mine.map((c) => (
+              <li key={c.url} className="card flex flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-2.5 text-sm">
+                <span className={`chip !py-0 ${c.status === "done" ? "chip-success" : "chip-accent"}`}>{m.mine[c.status]}</span>
+                <a href={c.url} target="_blank" rel="noopener noreferrer" className="min-w-0 flex-1 basis-56 font-semibold text-ink hover:text-accent-text">{c.title}</a>
+                <span className="text-[0.78rem] text-muted">{c.provider}{c.cert !== "none" ? ` · ${m.cert[c.cert]}` : ""}</span>
+                {c.status === "done" && c.cert !== "none" && <CopyCvLine line={`${c.title} — ${c.provider} (${c.at.slice(0, 4)})`} />}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       <Suspense fallback={<div className="skeleton mb-6 h-48 rounded-[14px]" aria-hidden="true" />}>
-        <Recommended t={t} locale={locale} empty={!counts.total} />
+        <Recommended t={t} locale={locale} empty={!counts.total} statusOf={statusOf} />
       </Suspense>
+
+      {counts.total > 0 && <RolePaths t={t} role={one(sp.role)} />}
 
       <section className="mt-8" aria-labelledby="browse-h">
         <h2 id="browse-h" className="mb-3 text-[1.25rem] tracking-[-0.015em]">{m.searchTitle}</h2>
@@ -99,12 +128,13 @@ export default async function LearnPage({ searchParams }: PageProps<"/app/learn"
               <Search size={15} aria-hidden="true" /> <span className="max-sm:sr-only">{m.search}</span>
             </button>
           </div>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
             <Select name="field" label={m.filters.field} value={field ?? ""} any={m.filters.any} options={FIELD_KEYS.map((k) => [k, `${m.fields[k]}${counts.fields[k] ? ` (${counts.fields[k]})` : ""}`])} />
             <Select name="price" label={m.filters.price} value={price ?? ""} any={m.filters.any} options={Object.entries(m.priceOpts)} />
             <Select name="lang" label={m.filters.lang} value={lang ?? ""} any={m.filters.any} options={[["en", "English"], ["fr", "Français"], ["es", "Español"], ["de", "Deutsch"], ["ar", "العربية"]]} />
             <Select name="source" label={m.filters.source} value={source ?? ""} any={m.filters.any} options={Object.keys(counts.sources).map((k) => [k, SOURCE_NAMES[k] ?? k])} />
             <Select name="hours" label={m.filters.hours} value={maxHours ? String(maxHours) : ""} any={m.filters.any} options={Object.entries(m.hoursOpts)} />
+            <Select name="level" label={m.filters.level} value={level ?? ""} any={m.filters.any} options={LEVELS.map((l) => [l, m.level[l]])} />
           </div>
         </Form>
 
@@ -129,7 +159,7 @@ export default async function LearnPage({ searchParams }: PageProps<"/app/learn"
             ) : (
               <ul className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
                 {res.courses.map((c) => (
-                  <CourseCard key={c.id} c={c} t={t} />
+                  <CourseCard key={c.id} c={c} t={t} status={statusOf.get(c.url) ?? null} />
                 ))}
               </ul>
             )}
@@ -182,10 +212,13 @@ function Select({ name, label, value, any, options }: { name: string; label: str
 }
 
 /** Recommendations: offline ranking from the student's gaps, re-ranked by the AI when a key is set. */
-async function Recommended({ t, locale, empty }: { t: Dict; locale: Locale; empty: boolean }) {
+async function Recommended({ t, locale, empty, statusOf }: { t: Dict; locale: Locale; empty: boolean; statusOf: Map<string, "started" | "done"> }) {
   const m = t.learn2;
   const profile = getProfile();
-  const matrix = skillMatrix(listJobs().filter((j) => !j.evaluation || j.evaluation.verdict !== "skip"));
+  // The gaps of the offers the student keeps (tracked or starred) once there are a few; every scored offer before that.
+  const open = listJobs().filter((j) => !j.evaluation || j.evaluation.verdict !== "skip");
+  const kept = open.filter((j) => j.application || j.starred);
+  const matrix = skillMatrix(kept.length >= 3 ? kept : open);
   const gaps = matrix.rows.filter((r) => !r.have).map((r) => ({ skill: r.skill, demand: r.total }));
   const input = { gaps, roles: profile.target_roles, have: profile.skills, lang: locale };
   const base = empty ? [] : recommendCourses({ ...input, limit: 24 });
@@ -242,11 +275,51 @@ async function Recommended({ t, locale, empty }: { t: Dict; locale: Locale; empt
       {recs.length > 0 && (
         <ul className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {recs.map((r) => (
-            <CourseCard key={r.course.id} c={r.course} t={t} reasons={r.reasons} why={r.why} />
+            <CourseCard key={r.course.id} c={r.course} t={t} reasons={r.reasons} why={r.why} status={statusOf.get(r.course.url) ?? null} />
           ))}
         </ul>
       )}
     </section>
     </>
+  );
+}
+
+/** One role's skills in learning order, each with the first free (or cheapest) course named after it. */
+function RolePaths({ t, role }: { t: Dict; role: string }) {
+  const m = t.learn2.roles;
+  const path = ROLE_PATHS.find((p) => p.key === role) ?? pathsForRoles(getProfile().target_roles)[0] ?? ROLE_PATHS[0];
+  const cost = { free: 0, coupon: 1, freemium: 2, paid: 3 } as const;
+  const steps = path.skills.map((skill) => {
+    const pool = coursesMatching([skill], 30).filter((c) => titleHas(c.title, skill));
+    return { skill, course: pool.sort((a, b) => cost[a.price] - cost[b.price])[0] ?? null };
+  });
+  return (
+    <section className="mb-8" aria-labelledby="roles-h">
+      <h2 id="roles-h" className="text-[1.25rem] tracking-[-0.015em]">{m.title}</h2>
+      <p className="mt-1 max-w-[75ch] text-sm text-muted">{m.lead}</p>
+      <nav aria-label={m.pick} className="mt-3 flex flex-wrap gap-1.5">
+        {ROLE_PATHS.map((p) => (
+          <Link key={p.key} href={`/app/learn?role=${p.key}`} scroll={false} aria-current={p.key === path.key ? "page" : undefined} className={`chip min-h-7 !px-3 ${p.key === path.key ? "chip-accent" : "hover:border-line-strong"}`}>
+            {(m.names as Record<string, string>)[p.key] ?? p.key}
+          </Link>
+        ))}
+      </nav>
+      <ol className="card mt-3 grid gap-2.5 p-4">
+        {steps.map(({ skill, course }, i) => (
+          <li key={skill} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-sm">
+            <span className="grid size-6 shrink-0 place-items-center rounded-full bg-accent-soft text-[0.72rem] font-bold text-accent-text" aria-hidden="true">{i + 1}</span>
+            <span className="w-32 shrink-0 font-semibold">{skill}</span>
+            {course ? (
+              <a href={course.url} target="_blank" rel="noopener noreferrer" className="min-w-0 flex-1 basis-56 text-ink hover:text-accent-text">
+                {course.title} <span className="text-[0.75rem] text-muted">· {course.provider} · {t.learn2.price[course.price]}</span>
+              </a>
+            ) : (
+              <span className="flex-1" />
+            )}
+            <Link href={`/app/learn?q=${encodeURIComponent(skill)}`} className="text-[0.78rem] font-semibold text-accent-text">{m.find}</Link>
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }
