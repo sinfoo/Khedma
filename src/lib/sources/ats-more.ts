@@ -389,47 +389,47 @@ export async function breezy(handle: string): Promise<Scan> {
   return Array.isArray(data) ? { jobs: mapBreezy(data, slug) } : { jobs: [], error: error ?? "Unexpected Breezy response" };
 }
 
-// ---------- JOIN (join.com): paged public API, Markdown body from the per-job call ----------
+// ---------- JOIN (join.com): the company page's island-page-data JSON, 5 offers a page; JSON-LD on each job page ----------
 interface JoinItem { id?: number; idParam?: string; title?: string; createdAt?: string; workplaceType?: string; city?: { cityName?: string; countryName?: string } | null }
+interface JoinPage { pageData?: { jobs?: { items?: JoinItem[]; pagination?: { pageCount?: number } }; company?: { name?: string; domain?: string } } }
 export function mapJoin(items: JoinItem[], company: { name: string; domain: string }): NewJob[] {
   return items
     .filter((it) => it.id && it.title && it.idParam)
     .map((it) => job({ title: it.title!, company: company.name, location: join(it.city?.cityName, it.city?.countryName), remote: it.workplaceType === "REMOTE", url: `https://join.com/companies/${company.domain}/${it.idParam}`, source: "join", description: "", posted: it.createdAt }));
 }
+/** The `<script id="island-page-data">` JSON of a join.com page, or null. */
+export function joinPageData(html: string): JoinPage["pageData"] | null {
+  const m = /<script\b[^>]*id="island-page-data"[^>]*>([\s\S]*?)<\/script>/.exec(html);
+  try {
+    return m ? ((JSON.parse(m[1]) as JoinPage).pageData ?? null) : null;
+  } catch {
+    return null;
+  }
+}
 /** Board = the company slug from join.com/companies/<slug> (or its numeric id). */
 export async function joinCom(handle: string): Promise<Scan> {
   const h = slugOf(handle).replace(/^https?:\/\/(www\.)?join\.com\/companies\//, "").split("/")[0];
   if (!/^[a-z0-9][a-z0-9._-]{0,80}$/.test(h)) return { jobs: [], error: "Invalid JOIN company" };
-  let id = /^\d+$/.test(h) ? h : "";
-  let company = { name: prettySlug(h), domain: h };
-  if (id) {
-    const { data } = await getJson<{ name?: string; domain?: string }>(`https://join.com/api/public/companies/${id}`);
-    if (data?.domain) company = { name: data.name || company.name, domain: data.domain };
-  } else {
-    const page = await getText(`https://join.com/companies/${h}`, HTML);
-    const m = new RegExp(`"id":(\\d+),"name":"([^"]*)","domain":"${h.replace(/\./g, "\\.")}"`).exec(page.text);
-    if (!m) return { jobs: [], error: page.error ?? `JOIN company "${h}" not found` };
-    id = m[1];
-    company = { name: m[2] || company.name, domain: h };
+  let slug = h;
+  if (/^\d+$/.test(h)) {
+    const { data, error } = await getJson<{ domain?: string }>(`https://join.com/api/public/companies/${h}`);
+    if (!data?.domain) return { jobs: [], error: error ?? `JOIN company "${h}" not found` };
+    slug = data.domain;
   }
   const all: JoinItem[] = [];
-  // ponytail: the public API caps pages at 5 offers; 20 pages (100 offers) covers a company board.
+  let company = { name: prettySlug(slug), domain: slug };
+  // ponytail: 5 offers a page, 20 pages (100 offers) covers a company board.
   for (let page = 1; page <= 20; page++) {
-    const { data, error } = await getJson<{ items?: JoinItem[]; pagination?: { pageCount?: number } }>(`https://join.com/api/public/companies/${id}/jobs?page=${page}&pageSize=5`);
-    if (!data) return all.length ? { jobs: mapJoin(all, company) } : { jobs: [], error };
-    all.push(...(data.items ?? []));
-    if (page >= (data.pagination?.pageCount ?? 0)) break;
+    const res = await getText(`https://join.com/companies/${encodeURIComponent(slug)}${page > 1 ? `?page=${page}` : ""}`, HTML);
+    const data = joinPageData(res.text);
+    if (!data?.jobs) return all.length ? { jobs: mapJoin(all, company) } : { jobs: [], error: res.error ?? `JOIN company "${slug}" not found` };
+    if (data.company?.domain) company = { name: data.company.name?.trim() || company.name, domain: data.company.domain };
+    all.push(...(data.jobs.items ?? []));
+    if (page >= (data.jobs.pagination?.pageCount ?? 0)) break;
   }
   return { jobs: mapJoin(all, company) };
 }
-export async function joinDetail(j: NewJob): Promise<Partial<NewJob> | null> {
-  const id = /^https:\/\/join\.com\/companies\/[^/]+\/(\d+)/.exec(j.url)?.[1];
-  if (!id) return null;
-  const { data } = await getJson<{ description?: string }>(`https://join.com/api/public/jobs/${id}`);
-  // The body is Markdown: kept as is, the offer page renders it.
-  const description = data?.description?.trim();
-  return description ? { description, type: guessType(j.title, description), tags: extractTags(j.title, description) } : null;
-}
+export const joinDetail = (j: NewJob) => ldDetail(j);
 
 // ---------- softgarden: one listing page, description from each job page's JSON-LD ----------
 export function softgardenLinks(html: string, slug: string): { url: string; title: string }[] {

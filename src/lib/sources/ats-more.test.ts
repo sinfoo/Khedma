@@ -72,6 +72,19 @@ test("BambooHR, Breezy and JOIN listings map to the employer's posting URLs", as
   assert.equal(j[0].location, "Hamburg, Germany");
 });
 
+test("JOIN: the company page's island-page-data gives the offers, the company and the page count", async () => {
+  const { joinPageData, mapJoin } = await import("./ats-more");
+  const html = (await import("node:fs")).readFileSync("src/lib/sources/fixtures/join-company.html", "utf8");
+  const d = joinPageData(html)!;
+  assert.equal(d.jobs?.pagination?.pageCount, 3);
+  const jobs = mapJoin(d.jobs!.items!, { name: d.company!.name!, domain: d.company!.domain! });
+  assert.equal(jobs.length, 2);
+  assert.equal(jobs[0].company, "Eventinc GmbH");
+  assert.equal(jobs[0].url, "https://join.com/companies/eventinc/16982196-account-executive-fuer-mid-market-und-enterprise-mensch");
+  assert.equal(jobs[0].location, "Hamburg, Germany");
+  assert.equal(joinPageData("<html></html>"), null);
+});
+
 test("softgarden links, SuccessFactors and iCIMS sitemaps give titled offers", async () => {
   const { softgardenLinks, parseSitemap, mapSuccessFactors, mapIcims, itemprops } = await import("./ats-more");
   const links = softgardenLinks(`<a href="../job/61467642/Initiativbewerbung-Pflichtpraktikum-m-w-d-?jobDbPVId=1&amp;l=de"><span>Pflichtpraktikum (m/w/d)</span></a>`, "bundesdruckerei");
