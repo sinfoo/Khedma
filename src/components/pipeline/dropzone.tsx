@@ -54,7 +54,7 @@ export function CvDropzone({ endpoint, title, hint, compact = false }: { endpoin
       onDrop={(e) => {
         e.preventDefault();
         setOver(false);
-        upload(e.dataTransfer.files?.[0]);
+        void upload(e.dataTransfer.files?.[0]);
       }}
       className={`rounded-2xl border-2 border-dashed text-center transition-colors ${over ? "border-accent bg-accent-soft" : "border-line-strong bg-surface-2"} ${compact ? "px-4 py-3" : "px-6 py-8"}`}
     >

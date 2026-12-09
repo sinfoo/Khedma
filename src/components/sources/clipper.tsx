@@ -38,7 +38,7 @@ export function Clipper({ token }: { token: string }) {
               draggable
               onClick={(e) => {
                 e.preventDefault();
-                navigator.clipboard.writeText(href).then(() => {
+                void navigator.clipboard.writeText(href).then(() => {
                   setCopied(true);
                   setTimeout(() => setCopied(false), 2000);
                 });

@@ -86,6 +86,7 @@ export function CvStudio({
   useEffect(() => {
     try {
       const id = localStorage.getItem("khedma:cv-version");
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage is only readable after hydration
       if (id && initial.some((x) => x.id === id)) setActiveId(id);
       const legacy = localStorage.getItem("khedma:cv-studio");
       if (!legacy) return;

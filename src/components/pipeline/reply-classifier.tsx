@@ -94,7 +94,7 @@ export function ReplyClassifier({ id, currentStatus }: { id: number; currentStat
           const f = e.dataTransfer.files[0];
           if (f && /\.(eml|mbox)$/i.test(f.name)) {
             e.preventDefault();
-            loadEml(f);
+            void loadEml(f);
           }
         }} />
       <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -104,7 +104,7 @@ export function ReplyClassifier({ id, currentStatus }: { id: number; currentStat
         </button>
         <label className="btn btn-ghost btn-sm cursor-pointer">
           <FileUp size={14} aria-hidden="true" /> {r.emlImport}
-          <input type="file" accept=".eml,.mbox,message/rfc822,application/mbox" className="sr-only" onChange={(e) => { loadEml(e.target.files?.[0]); e.target.value = ""; }} />
+          <input type="file" accept=".eml,.mbox,message/rfc822,application/mbox" className="sr-only" onChange={(e) => { void loadEml(e.target.files?.[0]); e.target.value = ""; }} />
         </label>
         {mbox.length > 1 && (
           <>

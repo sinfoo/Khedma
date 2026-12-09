@@ -18,7 +18,7 @@ export function AutoArchive({ count }: { count: number }) {
     if (!count || ran.current) return;
     ran.current = true;
     const m = t.apps2.more.archive;
-    archiveStale().then((r) => {
+    void archiveStale().then((r) => {
       if (!r.ok || !r.archived.length) return;
       toast.success(fmt(m.done, { n: r.archived.length }), m.body, {
         label: t.apps2.board.undo,
