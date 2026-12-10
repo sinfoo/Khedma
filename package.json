@@ -16,7 +16,7 @@
     "@tesseract.js-data/eng": "1.0.0",
     "@tesseract.js-data/fra": "1.0.0",
     "libsql": "0.5.29",
-    "lucide-react": "^1.52.0",
+    "lucide-react": "^1.88.0",
     "next": "16.4.6",
     "pdfjs-dist": "6.5.438",
     "postal-mime": "4.2.1",
