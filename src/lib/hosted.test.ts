@@ -48,3 +48,9 @@ test("every page and route in the app is reachable online as intended, none left
   const localOnly = (u: string) => u.startsWith("/api/extension");
   for (const u of urls) if (!localOnly(u)) assert.equal(hostedRoute(u, "GET", true), "pass", `${u} is closed online even when signed in`);
 });
+
+test("a Turso stream dropped mid-scan is recognised, other errors are not", async () => {
+  const { streamExpired } = await import("./turso");
+  assert.ok(streamExpired(new Error('Hrana(Api("status=404 Not Found, body={\\"error\\":\\"stream not found: b7cb323b:2af5561\\"}"))')));
+  assert.ok(!streamExpired(new Error("UNIQUE constraint failed: jobs.url")));
+});

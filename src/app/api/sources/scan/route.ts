@@ -86,6 +86,7 @@ export async function POST(req: Request) {
       if (!run) send({ type: "error", error: "A scan is already running" });
       else revalidatePath("/app", "layout");
     } catch (e) {
+      console.error("scan failed:", e); // the page only shows a short reason; the host's logs keep the real one
       send({ type: "error", error: (e as Error).message });
     } finally {
       clearTimeout(budget);

@@ -14,7 +14,14 @@ const env = (k: string) => {
 /** `<name>-<org>.<region>.turso.io`, from TURSO_ORG and TURSO_REGION. */
 const host = (name: string) => `${name}-${env("TURSO_ORG")}.${env("TURSO_REGION")}.turso.io`;
 
-type Handle = InstanceType<typeof Database>;
+type Conn = InstanceType<typeof Database>;
+type Stmt = { get(...a: unknown[]): unknown; all(...a: unknown[]): unknown[]; run(...a: unknown[]): unknown };
+/** What the app uses of a connection: node:sqlite's `prepare` (get/all/run) and `exec`. */
+interface Handle {
+  prepare(sql: string): Stmt;
+  exec(sql: string): void;
+  close(): void;
+}
 const g = globalThis as { __khedmaTurso?: Map<string, Handle> };
 // Open connections, least recently used first (a Map keeps insertion order; a use moves the entry to the end).
 const open = (g.__khedmaTurso ??= new Map());
@@ -29,7 +36,13 @@ function strip<T>(row: T): T {
   return row;
 }
 
-/** Database `name` in the Turso group, same interface as node:sqlite. Every query is a round trip to Turso. */
+/** Turso drops a connection's stream after a few idle seconds; a scan waits on job boards far longer between writes. */
+export const streamExpired = (e: unknown) => /stream not found|stream expired|STREAM_EXPIRED/i.test(String((e as Error)?.message ?? e));
+
+/**
+ * Database `name` in the Turso group, same interface as node:sqlite. Every query is a round trip to Turso.
+ * A query on an expired stream reopens the connection and runs once more (statements are prepared again on it).
+ */
 export function tursoDb(name: string): DatabaseSync {
   let d = open.get(name);
   if (d) {
@@ -37,17 +50,41 @@ export function tursoDb(name: string): DatabaseSync {
     open.set(name, d);
   } else {
     // The package's bundled types predate remote connections: authToken is a real option.
-    d = new Database(`libsql://${host(name)}`, { authToken: env("TURSO_GROUP_TOKEN") } as ConstructorParameters<typeof Database>[1]);
-    const prepare = d.prepare.bind(d);
-    d.prepare = ((sql: string) => {
-      const st = prepare(sql);
-      const get = st.get.bind(st);
-      const all = st.all.bind(st);
-      st.get = (...a: unknown[]) => strip(get(...a));
-      st.all = (...a: unknown[]) => all(...a).map(strip);
-      return st;
-    }) as typeof d.prepare;
-    open.set(name, d);
+    const connect = () => new Database(`libsql://${host(name)}`, { authToken: env("TURSO_GROUP_TOKEN") } as ConstructorParameters<typeof Database>[1]);
+    let conn = connect();
+    const retry = <T>(f: () => T): T => {
+      try {
+        return f();
+      } catch (e) {
+        if (!streamExpired(e)) throw e;
+        try {
+          conn.close();
+        } catch {
+          // already gone
+        }
+        conn = connect();
+        return f();
+      }
+    };
+    const h: Handle = {
+      prepare(sql) {
+        let st: Stmt | undefined;
+        let on: Conn | undefined;
+        const fresh = () => {
+          if (on !== conn) [st, on] = [conn.prepare(sql) as Stmt, conn];
+          return st!;
+        };
+        return {
+          get: (...a) => retry(() => strip(fresh().get(...a))),
+          all: (...a) => retry(() => fresh().all(...a).map(strip)),
+          run: (...a) => retry(() => fresh().run(...a)),
+        };
+      },
+      exec: (sql) => void retry(() => conn.exec(sql)),
+      close: () => conn.close(),
+    };
+    d = h;
+    open.set(name, h);
     for (const [k, h] of open) {
       if (open.size <= MAX_OPEN) break;
       if (k === "core" || k === name) continue;
