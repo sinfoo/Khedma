@@ -37,7 +37,7 @@
     "eslint": "^9",
     "eslint-config-next": "16.5.0",
     "tailwindcss": "^4",
-    "tsx": "^4.23.15",
+    "tsx": "^4.23.16",
     "typescript": "^5"
   }
 }
